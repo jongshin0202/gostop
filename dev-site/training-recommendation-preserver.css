@@ -16,3 +16,12 @@
  box-shadow:0 0 0 6px rgba(241,199,90,.20),0 0 22px rgba(241,199,90,.70)!important;
  transform:none!important;
 }
+
+/* An armed Bomb month can still be played, but its gold readiness halo must
+ * never look like a second recommendation while Training recommends another
+ * card. Keep the armed-bomb-card class and all rules/input unchanged. The
+ * native Bomb glow returns when advice is dismissed or a special dialog opens.
+ */
+.dev-training-recommendation-lock #playerHand .hand-card.armed-bomb-card:not(.matchable){
+ box-shadow:0 7px 10px rgba(0,0,0,.34)!important;
+}
