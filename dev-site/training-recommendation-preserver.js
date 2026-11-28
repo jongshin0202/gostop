@@ -17,7 +17,12 @@ const safeTwo=globalThis.GoStopDevTrainingSafeTwoTable;
 const modelInference=globalThis.GoStopDevTrainingModelInference;
 if(!panel||!title||!text||!hand||!floor)return;
 const SCOPE='dev-training-recommendation-lock';
-let trainingActive=false,lock=null,suppressed=false;
+let trainingActive=false,lock=null,suppressed=false,blankDismissedAt=null;
+const BLANK_TITLES=Object.freeze({
+ en:'RECOMMENDED MOVE',ko:'추천 수',es:'JUGADA RECOMENDADA',fr:'COUP CONSEILLÉ',
+ de:'EMPFOHLENER ZUG',ja:'おすすめの一手',zh:'推荐出牌'
+});
+const blankKey=(handSig,floorSig)=>handSig+'::'+floorSig;
 /* The native Bomb-ready gold box-shadow has !important and is independent of
  * the selected recommendation. Mute that PRESENTATION style only on other
  * hand cards while a Training recommendation is locked. Preserve the exact
@@ -286,7 +291,11 @@ function sync(){
   return;
  }
  const sig=handSignature(),tableSig=floorSignature();
- if(lock&&(!sig||sig!==lock.handSignature||tableSig!==lock.floorSignature||!hand.querySelector('[data-card-id="'+lock.hand+'"]')||lock.blankOverride&&!hand.querySelector('.blank-turn-card:not(:disabled)'))){
+ const currentBlankKey=blankKey(sig,tableSig);
+ if(blankDismissedAt&&blankDismissedAt!==currentBlankKey)blankDismissedAt=null;
+ if(lock&&(!sig||sig!==lock.handSignature||tableSig!==lock.floorSignature||
+   (!lock.blankOverride&&!hand.querySelector('[data-card-id="'+lock.hand+'"]'))||
+   (lock.blankOverride&&!hand.querySelector('.blank-turn-card:not(:disabled)')))){
   // The played card has left the hand. Do not immediately re-capture the old
   // glowing hint while a frozen-game render is still in progress.
   reset();suppressed=true;
@@ -295,6 +304,20 @@ function sync(){
  // A new turn first clears the old hint, then displays a new one. Require that
  // clearing transition before taking another initial recommendation snapshot.
  if(suppressed&&!recommendation)suppressed=false;
+ // A Bomb may leave zero regular cards and two blank turns. Native advice has
+ // no real card ID to select, so the normal recommendation trigger cannot run.
+ // This is visual guidance only: no input, feedback, model or rules mutation.
+ const onlyBlanks=!hand.querySelector('.hand-card[data-card-id]')&&
+  !!hand.querySelector('.blank-turn-card:not(:disabled)');
+ if(!lock&&!suppressed&&onlyBlanks&&blankDismissedAt!==currentBlankKey){
+  const lang=document.documentElement.lang||'en';
+  const copy=globalThis.GoStopDevTrainingAdviceLogic?.bombOnlyText?.(lang);
+  if(copy){
+   lock={handSignature:sig,floorSignature:tableSig,hand:null,floor:null,
+    title:BLANK_TITLES[lang]||BLANK_TITLES.en,text:copy,blankOverride:true};
+   document.documentElement.classList.add(SCOPE);
+  }
+ }
  if(!lock&&!suppressed&&recommendation&&!panel.hidden){
   const recommendedFloor=floor.querySelector('.floor-card.training-recommended[data-card-id]');
   const originalTitle=title.textContent?.trim()||'';
@@ -356,10 +379,11 @@ observer.observe(panel,{subtree:true,childList:true,attributes:true,attributeFil
 document.addEventListener('click',event=>{
  const target=event.target;
  if(target?.closest?.('#trainingModeBtn')){
-  trainingActive=true;reset();suppressed=false;queueMicrotask(sync);
+  trainingActive=true;reset();suppressed=false;blankDismissedAt=null;queueMicrotask(sync);
  }else if(target?.closest?.('#quitYesBtn,#playSoloBtn,#resultQuitBtn')){
-  trainingActive=false;reset();suppressed=false;
+  trainingActive=false;reset();suppressed=false;blankDismissedAt=null;
  }else if(target?.closest?.('#trainingCoachDismiss')){
+  if(lock?.blankOverride)blankDismissedAt=blankKey(handSignature(),floorSignature());
   reset();suppressed=true; // User explicitly dismissed this advice.
  }
 },{capture:true});
