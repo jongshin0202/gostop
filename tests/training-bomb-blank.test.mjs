@@ -32,3 +32,25 @@ test('blank advice uses recognized visible cards and is localized',()=>{
  assert.match(logic.bombBlankText('ja'),/手札/);
  assert.equal(logic.bombBlankText('unsupported'),logic.bombBlankText('en'));
 });
+
+test('zero regular hand cards with two Bomb blanks has explicit empty-hand advice',()=>{
+ assert.equal(logic.recommendBombBlank({
+  hand:[],floor:['m1-1','m5-2'],availableBlankTurns:2
+ }),true);
+ const text=logic.bombBlankText('en',{noRealCards:true});
+ assert.equal(text,'You have no regular cards left. Use a Bomb blank turn to flip a card from the deck.');
+ assert.doesNotMatch(text,/keep your real cards|cannot capture/i);
+ assert.equal(logic.recommendBombBlank({
+  hand:[],floor:[],availableBlankTurns:0
+ }),false);
+});
+test('blank-only and ordinary blank recommendations remain localized and distinct',()=>{
+ for(const locale of ['en','ko','es','fr','de','ja','zh']){
+  const empty=logic.bombBlankText(locale,{noRealCards:true});
+  const ordinary=logic.bombBlankText(locale);
+  assert.ok(empty.length>20,locale);
+  assert.notEqual(empty,ordinary,locale);
+ }
+ assert.equal(logic.bombBlankText('unknown',{noRealCards:true}),
+  logic.bombBlankText('en',{noRealCards:true}));
+});
