@@ -10,7 +10,8 @@
 }
 
 /* The blank card's native !important shadow must not conceal the Training ring. */
-.dev-training-recommendation-lock #playerHand .blank-turn-card.matchable{
+.dev-training-recommendation-lock #playerHand .blank-turn-card.matchable,
+.dev-training-blank-only-advice #playerHand .blank-turn-card.matchable{
  outline:3px solid #f1c75a!important;
  outline-offset:3px!important;
  box-shadow:0 0 0 6px rgba(241,199,90,.20),0 0 22px rgba(241,199,90,.70)!important;
