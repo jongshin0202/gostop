@@ -34,6 +34,8 @@ async function setup(page,{training=true,recommended='m7-1'}={}){
   document.querySelector('#playerHand [data-card-id="'+recommendedId+'"]').classList.add('matchable');
   document.querySelector('#floor [data-card-id="m7-3"]').classList.add('training-recommended');
   document.getElementById('trainingCoachPanel').hidden=false;
+  if(recommendedId!=='m7-1')document.getElementById('trainingCoachText').textContent=
+   'Play Star Stripe. This is the recommended Bomb-ready card.';
  },recommended);
  if(training)await expect.poll(()=>
   page.evaluate(()=>globalThis.GoStopTrainingRecommendationDev.getStatus().locked)).toBe(true);
@@ -79,7 +81,10 @@ test('outside Training, native Bomb-ready styling is untouched',async({page})=>{
 test('special Shake/Bomb dialog restores native readiness styling without changing card state',async({page})=>{
  await setup(page);
  expect(hasBombHalo((await style(page,'m10-2')).shadow)).toBe(false);
- await page.evaluate(()=>document.getElementById('shakeDialog').showModal());
+ await page.evaluate(()=>{
+  document.getElementById('shakeDialog').showModal();
+  document.getElementById('trainingCoachText').textContent='SHAKE ADVICE';
+ });
  await expect.poll(()=>page.evaluate(()=>
   globalThis.GoStopTrainingRecommendationDev.getStatus().locked)).toBe(false);
  expect(hasBombHalo((await style(page,'m10-2')).shadow)).toBe(true);
