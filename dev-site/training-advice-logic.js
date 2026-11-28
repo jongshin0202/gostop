@@ -108,7 +108,19 @@ const BOMB_BLANK_COPY=Object.freeze({
  ja:'爆弾で得た空白ターンを使って山札をめくりましょう。今は取れる手札がないので、手札を残してください。',
  zh:'先使用炸弹获得的空白回合翻开牌堆。当前手牌无法收牌，应保留真正的手牌。'
 });
-function bombBlankText(locale='en'){return BOMB_BLANK_COPY[locale]||BOMB_BLANK_COPY.en;}
+const BOMB_NO_HAND_COPY=Object.freeze({
+ en:'You have no regular cards left. Use a Bomb blank turn to flip a card from the deck.',
+ ko:'일반 손패가 남아 있지 않습니다. 폭탄으로 얻은 빈 턴을 사용해 덱에서 패를 뒤집으세요.',
+ es:'No te quedan cartas normales en la mano. Usa un turno vacío de Bomba para voltear una carta del mazo.',
+ fr:'Vous n’avez plus de cartes normales en main. Utilisez un tour vide de Bombe pour retourner une carte du paquet.',
+ de:'Du hast keine normalen Handkarten mehr. Nutze einen leeren Bomben-Zug, um eine Karte vom Stapel aufzudecken.',
+ ja:'通常の手札は残っていません。爆弾で得た空白ターンを使って山札を1枚めくりましょう。',
+ zh:'您已没有普通手牌。使用炸弹获得的空白回合，从牌堆翻开一张牌。'
+});
+function bombBlankText(locale='en',{noRealCards=false}={}){
+ const options=noRealCards?BOMB_NO_HAND_COPY:BOMB_BLANK_COPY;
+ return options[locale]||options.en;
+}
 // Evaluate the score the OPPONENT could get by capturing our discard with
 // one hidden same-month card. This is a conditional public-information risk,
 // never a claim about what is in the opponent's concealed hand.
