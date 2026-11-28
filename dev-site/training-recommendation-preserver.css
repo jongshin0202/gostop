@@ -24,4 +24,6 @@
  */
 .dev-training-recommendation-lock #playerHand .hand-card.armed-bomb-card:not(.matchable){
  box-shadow:0 7px 10px rgba(0,0,0,.34)!important;
+ /* Prevent the old gold box-shadow from lingering during its native transition. */
+ transition:transform .16s ease!important;
 }
