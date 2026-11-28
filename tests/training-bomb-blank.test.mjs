@@ -32,3 +32,16 @@ test('blank advice uses recognized visible cards and is localized',()=>{
  assert.match(logic.bombBlankText('ja'),/手札/);
  assert.equal(logic.bombBlankText('unsupported'),logic.bombBlankText('en'));
 });
+
+test('no regular cards and two playable Bomb blanks produce explicit card-debt guidance',()=>{
+ assert.equal(logic.recommendBombBlank({hand:[],floor:['m2-2'],availableBlankTurns:2}),true);
+ assert.match(logic.bombOnlyText('en'),/no hand cards left/i);
+ assert.match(logic.bombOnlyText('en'),/Play a blank Bomb card/);
+ assert.doesNotMatch(logic.bombOnlyText('en'),/keep your real cards/i);
+ for(const lang of ['en','ko','es','fr','de','ja','zh']){
+  const text=logic.bombOnlyText(lang);
+  assert.equal(typeof text,'string');
+  assert.ok(text.length>15,lang);
+ }
+ assert.equal(logic.bombOnlyText('unsupported'),logic.bombOnlyText('en'));
+});
