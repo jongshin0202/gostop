@@ -11,13 +11,47 @@
 'use strict';
 if(!/^(?:gostop-dev(?:-[a-z0-9-]+)?\.vercel\.app|localhost|127\.0\.0\.1)$/.test(location.hostname))return;
 const $=id=>document.getElementById(id);
-const hand=$('playerHand'),hint=$('hintBtn'),coach=$('trainingCoachPanel'),title=$('trainingCoachTitle');
-if(!hand||!hint||!coach||!title)return;
+const hand=$('playerHand'),hint=$('hintBtn'),coach=$('trainingCoachPanel'),title=$('trainingCoachTitle'),copy=$('trainingCoachText');
+if(!hand||!hint||!coach||!title||!copy)return;
 const DELAY_MS=3000,SCAN_DEBOUNCE_MS=35,MAX_ATTEMPTS=2;
 let active=false,signature='',readySince=0,attempts=0,requests=0,scans=0;
-let scanTimer=null,adviceTimer=null,retryTimer=null;
+let scanTimer=null,adviceTimer=null,retryTimer=null,blankAdviceActive=false;
+const BLANK_ONLY_CLASS='dev-training-blank-only-advice';
+const TITLES=Object.freeze({
+ en:'RECOMMENDED MOVE',ko:'추천 수',es:'JUGADA RECOMENDADA',
+ fr:'COUP CONSEILLÉ',de:'EMPFOHLENER ZUG',
+ ja:'おすすめの一手',zh:'推荐出牌'
+});
+function clearBlankOnly(){
+ if(!blankAdviceActive)return;
+ blankAdviceActive=false;
+ document.documentElement.classList.remove(BLANK_ONLY_CLASS);
+ hand.querySelectorAll('.blank-turn-card.matchable').forEach(el=>el.classList.remove('matchable'));
+ if(coach.dataset.devBlankOnlyAdvice==='1'){
+  coach.hidden=true;delete coach.dataset.devBlankOnlyAdvice;
+ }
+}
+function showBlankOnly(blanks){
+ const advice=globalThis.GoStopDevTrainingAdviceLogic?.bombBlankText?.(
+  document.documentElement.lang||'en',{noRealCards:true});
+ if(!advice||!blanks.length)return;
+ const recommended=blanks[0];
+ blankAdviceActive=true;document.documentElement.classList.add(BLANK_ONLY_CLASS);
+ coach.dataset.devBlankOnlyAdvice='1';
+ const lang=document.documentElement.lang||'en';
+ const heading=TITLES[lang]||TITLES.en;
+ if(title.textContent!==heading)title.textContent=heading;
+ if(copy.textContent!==advice)copy.textContent=advice;
+ if(coach.hidden)coach.hidden=false;
+ // Cosmetic class only. Actual blank-turn input stays owned by the game.
+ hand.querySelectorAll('.blank-turn-card.matchable').forEach(el=>{
+  if(el!==recommended)el.classList.remove('matchable');
+ });
+ if(!recommended.classList.contains('matchable'))recommended.classList.add('matchable');
+}
 function clearTimer(handle){if(handle!==null)clearTimeout(handle);}
 function resetHand(){
+ clearBlankOnly();
  clearTimer(adviceTimer);clearTimer(retryTimer);
  adviceTimer=null;retryTimer=null;signature='';readySince=0;attempts=0;
 }
@@ -42,14 +76,18 @@ function schedule(){
 function scan(){
  scans++;
  if(!active)return;
- if(blocked()) {if(signature)resetHand();return;}
+ if(blocked()){if(signature||blankAdviceActive)resetHand();return;}
  const enabled=[...hand.querySelectorAll('.hand-card[data-card-id]:not(:disabled)')];
- const next=enabled.map(el=>el.dataset.cardId).filter(Boolean).sort().join('|');
+ const blanks=[...hand.querySelectorAll('.blank-turn-card:not(:disabled)')];
+ const onlyBlanks=enabled.length===0&&blanks.length>0;
+ const next=onlyBlanks?'bomb-blanks:'+blanks.length:
+  enabled.map(el=>el.dataset.cardId).filter(Boolean).sort().join('|');
  if(!next){if(signature)resetHand();return;}
  if(next!==signature){
   resetHand();signature=next;readySince=performance.now();
  }
- if(adviceVisible()){clearTimer(adviceTimer);adviceTimer=null;return;}
+ if(onlyBlanks&&blankAdviceActive){showBlankOnly(blanks);return;}
+ if(!onlyBlanks&&adviceVisible()){clearTimer(adviceTimer);adviceTimer=null;return;}
  const remaining=DELAY_MS-(performance.now()-readySince);
  if(remaining>0){
   if(adviceTimer===null){
@@ -60,6 +98,9 @@ function scan(){
    },Math.max(1,Math.ceil(remaining)));
   }
   return;
+ }
+ if(onlyBlanks){
+  showBlankOnly(blanks);return;
  }
  if(attempts>=MAX_ATTEMPTS)return;
  attempts++;requests++;
