@@ -18,6 +18,37 @@ const modelInference=globalThis.GoStopDevTrainingModelInference;
 if(!panel||!title||!text||!hand||!floor)return;
 const SCOPE='dev-training-recommendation-lock';
 let trainingActive=false,lock=null,suppressed=false;
+/* The native Bomb-ready gold box-shadow has !important and is independent of
+ * the selected recommendation. Mute that PRESENTATION style only on other
+ * hand cards while a Training recommendation is locked. Preserve the exact
+ * original inline style (if any) and restore it on every lock exit.
+ */
+const mutedBombHalos=new Map();
+function restoreBombHalo(el){
+ const previous=mutedBombHalos.get(el);
+ if(!previous)return;
+ if(previous.value)el.style.setProperty('box-shadow',previous.value,previous.priority);
+ else el.style.removeProperty('box-shadow');
+ mutedBombHalos.delete(el);
+}
+function restoreBombHalos(){
+ for(const el of mutedBombHalos.keys())restoreBombHalo(el);
+}
+function syncBombHalos(recommendedHand){
+ for(const [el] of mutedBombHalos){
+  if(el===recommendedHand||!el.isConnected||!el.classList.contains('armed-bomb-card'))
+   restoreBombHalo(el);
+ }
+ for(const el of hand.querySelectorAll('.hand-card.armed-bomb-card')){
+  if(el===recommendedHand){restoreBombHalo(el);continue;}
+  if(!mutedBombHalos.has(el))mutedBombHalos.set(el,{
+   value:el.style.getPropertyValue('box-shadow'),
+   priority:el.style.getPropertyPriority('box-shadow')
+  });
+  el.style.setProperty('box-shadow','0 7px 10px rgba(0,0,0,.34)','important');
+ }
+}
+
 const handSignature=()=>[
  ...[...hand.querySelectorAll('.hand-card[data-card-id]')].map(node=>node.dataset.cardId).filter(Boolean),
  ...[...hand.querySelectorAll('.blank-turn-card')].map((_,i)=>'bomb-blank-'+i)
@@ -244,6 +275,7 @@ function saferDiscardOverride(currentHandId,currentFloorId){
 }
 
 function reset(){
+ restoreBombHalos();
  lock=null;
  document.documentElement.classList.remove(SCOPE);
 }
@@ -311,6 +343,7 @@ function sync(){
  floor.querySelectorAll('.floor-card.training-recommended[data-card-id]').forEach(el=>{
   if(el.dataset.cardId!==lock.floor)el.classList.remove('training-recommended');
  });
+ syncBombHalos(recommendedHand);
  if(lock.floor){
   const recommendedFloor=floor.querySelector('.floor-card[data-card-id="'+lock.floor+'"]');
   if(recommendedFloor&&!recommendedFloor.classList.contains('training-recommended'))recommendedFloor.classList.add('training-recommended');
