@@ -21,9 +21,9 @@ test('Rose first: Willow locked, Rose still at risk, nine Singles become ten',()
  assert.equal(c.alternative.month,12);
  const explanation=logic.captureComparisonCopy('Rose Picture onto Rose Single',
   'Willow Picture onto Willow Stripe',c,'en');
- assert.match(explanation,/Willow is locked in/);
- assert.match(explanation,/Take the unlocked capture first/);
- assert.match(explanation,/Willow can wait/);
+ assert.match(explanation,/All four Willow cards are accounted for/);
+ assert.match(explanation,/Take Rose first/);
+ assert.doesNotMatch(explanation,/\blocked\b|\bunlocked\b/i);
  assert.doesNotMatch(explanation,/advances your score more than/);
 });
 test('missing fourth Willow card is not falsely described as locked',()=>{
@@ -31,7 +31,7 @@ test('missing fourth Willow card is not falsely described as locked',()=>{
  assert.equal(c.alternative.secured,false);
  const copy=logic.captureComparisonCopy('Rose Picture onto Rose Single',
   'Willow Picture onto Willow Stripe',c,'en');
- assert.doesNotMatch(copy,/locked in/);
+ assert.doesNotMatch(copy,/All four Willow cards are accounted for/);
 });
 test('all four Willow cards can be accounted for across hand, floor and both captured piles',()=>{
  const c=compare({...visible,humanCaptured:[...singles,'m12-4'],computerCaptured:['m12-1']});
@@ -50,4 +50,20 @@ test('locked family explanation remains available in all seven languages',()=>{
   assert.ok(out.length>35,lang);
   assert.match(out,/Willow/,lang);
  }
+});
+
+test('Rose Blue Stripe takes priority over a Star table card the opponent cannot capture',()=>{
+ const v={hand:['m6-3','m10-2','m10-3','m10-4'],floor:['m6-2','m10-1'],
+  humanCaptured:[],computerCaptured:[]};
+ const c=logic.captureComparison(v,'m6-3','m6-2',engine.masterDeck,engine.scorePlayer);
+ assert.ok(c);
+ assert.equal(c.alternative.month,10);
+ assert.equal(c.alternative.secured,true);
+ assert.equal(c.selected.secured,false);
+ const copy=logic.captureComparisonCopy('Rose Single onto Rose Blue Stripe',
+  'Star Plain Stripe onto Star Picture',c,'en');
+ assert.match(copy,/All four Star cards are accounted for/);
+ assert.match(copy,/computer cannot take the Star card on the table/);
+ assert.match(copy,/Take Rose first/);
+ assert.doesNotMatch(copy,/locked|unlocked|secured/i);
 });
