@@ -87,6 +87,6 @@ test('special Shake/Bomb dialog restores native readiness styling without changi
  });
  await expect.poll(()=>page.evaluate(()=>
   globalThis.GoStopTrainingRecommendationDev.getStatus().locked)).toBe(false);
- expect(hasBombHalo((await style(page,'m10-2')).shadow)).toBe(true);
+ await expect.poll(async()=>hasBombHalo((await style(page,'m10-2')).shadow)).toBe(true);
  await expect(page.locator('#playerHand [data-card-id="m10-2"]')).toHaveClass(/armed-bomb-card/);
 });
