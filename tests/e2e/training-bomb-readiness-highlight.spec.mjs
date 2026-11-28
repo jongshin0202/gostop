@@ -53,7 +53,7 @@ for(const viewport of [{name:'PC',width:1440,height:900},{name:'Android portrait
   expect(recommended.outline).toBe('solid');
   for(const id of ['m10-2','m10-3','m10-4']){
    const star=await style(page,id);
-   expect(hasBombHalo(star.shadow),id+' still glows despite Bush advice').toBe(false);
+   await expect.poll(async()=>hasBombHalo((await style(page,id)).shadow),{message:id+' still glows despite Bush advice'}).toBe(false);
    await expect(page.locator('#playerHand [data-card-id="'+id+'"]')).toHaveClass(/armed-bomb-card/);
    await expect(page.locator('#playerHand [data-card-id="'+id+'"]')).not.toHaveClass(/matchable/);
   }
@@ -68,7 +68,7 @@ test('Bomb-ready recommended card keeps its own highlight, other ready cards do 
  const selected=await style(page,'m10-2');
  expect(hasBombHalo(selected.shadow)).toBe(true);
  for(const id of ['m10-3','m10-4'])
-  expect(hasBombHalo((await style(page,id)).shadow),id+' has stale Bomb halo').toBe(false);
+  await expect.poll(async()=>hasBombHalo((await style(page,id)).shadow),{message:id+' has stale Bomb halo'}).toBe(false);
 });
 
 test('outside Training, native Bomb-ready styling is untouched',async({page})=>{
@@ -80,7 +80,7 @@ test('outside Training, native Bomb-ready styling is untouched',async({page})=>{
 
 test('special Shake/Bomb dialog restores native readiness styling without changing card state',async({page})=>{
  await setup(page);
- expect(hasBombHalo((await style(page,'m10-2')).shadow)).toBe(false);
+ await expect.poll(async()=>hasBombHalo((await style(page,'m10-2')).shadow)).toBe(false);
  await page.evaluate(()=>{
   document.getElementById('shakeDialog').showModal();
   document.getElementById('trainingCoachText').textContent='SHAKE ADVICE';
