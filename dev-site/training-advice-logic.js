@@ -109,6 +109,18 @@ const BOMB_BLANK_COPY=Object.freeze({
  zh:'先使用炸弹获得的空白回合翻开牌堆。当前手牌无法收牌，应保留真正的手牌。'
 });
 function bombBlankText(locale='en'){return BOMB_BLANK_COPY[locale]||BOMB_BLANK_COPY.en;}
+// When a Bomb used the final regular cards, the only legal hand action can
+// be one of its remaining blank turns. Do not say to preserve nonexistent cards.
+const BOMB_ONLY_COPY=Object.freeze({
+ en:'You have no hand cards left. Play a blank Bomb card to flip a card from the deck.',
+ ko:'손에 일반 패가 남아 있지 않습니다. 폭탄으로 얻은 빈 카드를 내고 덱에서 패를 뒤집으세요.',
+ es:'No te quedan cartas en la mano. Juega una carta vacía de Bomba para voltear una carta del mazo.',
+ fr:'Vous n’avez plus de cartes en main. Jouez une carte Bombe vide pour retourner une carte du paquet.',
+ de:'Du hast keine Handkarten mehr. Spiele eine leere Bombenkarte, um eine Karte vom Stapel aufzudecken.',
+ ja:'手札がもうありません。爆弾で得た空白カードを使って山札から1枚めくってください。',
+ zh:'你已经没有普通手牌。使用一张炸弹空白牌，从牌堆翻开一张牌。'
+});
+function bombOnlyText(locale='en'){return BOMB_ONLY_COPY[locale]||BOMB_ONLY_COPY.en;}
 // Evaluate the score the OPPONENT could get by capturing our discard with
 // one hidden same-month card. This is a conditional public-information risk,
 // never a claim about what is in the opponent's concealed hand.
@@ -408,7 +420,7 @@ function discardText(cardId,visible,deck,locale='en',name=''){
  if(sameHand.length>=2)return fn.paired(label);
  return fn.noMatch(label);
 }
-const api=Object.freeze({monthOf,securedDiscard,drawTargetScore,recommendDrawTarget,stripePotential,captureOptions,onlyCaptureOption,onlyCaptureText,discardDanger,safestDiscard,riskyDiscardCopy,captureComparison,captureComparisonCopy,discardText,recommendBombBlank,bombBlankText,T,options,cardsFor});
+const api=Object.freeze({monthOf,securedDiscard,drawTargetScore,recommendDrawTarget,stripePotential,captureOptions,onlyCaptureOption,onlyCaptureText,discardDanger,safestDiscard,riskyDiscardCopy,captureComparison,captureComparisonCopy,discardText,recommendBombBlank,bombBlankText,bombOnlyText,T,options,cardsFor});
 root.GoStopDevTrainingAdviceLogic=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
