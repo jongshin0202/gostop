@@ -8,7 +8,7 @@ const singles=['m1-3','m2-3','m3-3','m4-3','m5-3','m7-3','m8-3','m9-3','m10-3'];
 const visible={hand:['m6-1','m12-2'],floor:['m6-3','m12-3'],
  humanCaptured:singles,computerCaptured:['m12-1','m12-4']};
 const compare=v=>logic.captureComparison(v,'m6-1','m6-3',engine.masterDeck,engine.scorePlayer);
-test('Rose first: Willow locked, Rose still at risk, nine Singles become ten',()=>{
+test('Rose first: Willow safe to wait, Rose still at risk, nine Singles become ten',()=>{
  const c=compare(visible);
  assert.ok(c);
  assert.equal(c.selected.h,'m6-1');
@@ -24,7 +24,6 @@ test('Rose first: Willow locked, Rose still at risk, nine Singles become ten',()
  assert.match(explanation,/Willow can wait/);
  assert.match(explanation,/all four cards in that family are accounted for/);
  assert.doesNotMatch(explanation,/\blocked\b|\bunlocked\b|\bsecured\b/i);
- assert.match(explanation,/Willow can wait/);
  assert.doesNotMatch(explanation,/advances your score more than/);
 });
 test('missing fourth Willow card is not falsely described as locked',()=>{
