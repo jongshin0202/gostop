@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#102c23">
+<meta name="description" content="Learn GoStop Live: chaptered walkthroughs, PC and phone controls, Friendly and Competitive modes, cross-device play, rules and scoring.">
+<title>Learn GoStop Live! — Video & Illustrated Guide</title>
+<link rel="stylesheet" href="./learn-center.css?v=20261129-1">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+ <div class="header-inner">
+  <a class="wordmark" href="#top" aria-label="GoStop Live learning center"><span class="mark">GoStop <em>Live!</em></span><span class="mark-suffix">LEARN</span></a>
+  <nav class="top-links" aria-label="Learning center navigation">
+   <a href="#watch">Watch</a><a href="#guide">Guide</a><a href="#controls">Controls</a><a href="#rules">Rules</a>
+  </nav>
+  <button class="back-game" id="backToGame" type="button"><span aria-hidden="true">↩</span> Back to Game</button>
+ </div>
+</header>
+<main id="main">
+ <section class="hero section-shell" id="top" aria-labelledby="heroTitle">
+  <div class="hero-copy">
+   <div class="eyebrow"><span class="eyebrow-dot"></span> THE OFFICIAL PLAYER LEARNING CENTER</div>
+   <h1 id="heroTitle">Learn the game.<br><span>Play anywhere.</span></h1>
+   <p class="hero-description">New to GoStop? Start with the big picture. Already playing? Find the exact rule, control, or strategy you need in seconds.</p>
+   <div class="hero-actions">
+    <a class="primary-cta" href="#watch" id="heroWatch"><span aria-hidden="true">▶</span> Watch the walkthrough</a>
+    <a class="secondary-cta" href="#guide">Browse the illustrated guide <span aria-hidden="true">↗</span></a>
+   </div>
+   <div class="hero-proof"><span>◈ Real Hwatu cards</span><span>◈ PC & phone</span><span>◈ Friends & competition</span></div>
+  </div>
+  <div class="hero-art" aria-label="Four GoStop Live playing cards on a felt game table">
+   <div class="hero-glow"></div><div class="hero-halo halo-one"></div><div class="hero-halo halo-two"></div>
+   <div class="hero-art-cards" id="heroCardArt"><span class="hero-fallback">花<br>札</span></div>
+   <div class="hero-art-tag"><b>48</b><span>cards · 12 families</span></div>
+  </div>
+ </section>
+ <section class="watch-section section-shell" id="watch" aria-labelledby="watchTitle">
+  <div class="section-heading">
+   <div><span class="kicker">01 / LEARN BY WATCHING</span><h2 id="watchTitle">See how it works</h2><p>Chaptered, captioned demonstrations. Jump directly to the topic you care about.</p></div>
+   <div class="video-mode-switch" role="group" aria-label="Video length">
+    <button id="fullTourBtn" class="selected" aria-pressed="true" type="button">Complete tour</button>
+    <button id="quickTourBtn" aria-pressed="false" type="button">Quick start · 90 sec</button>
+   </div>
+  </div>
+  <div class="watch-layout">
+   <div class="player-column">
+    <div class="film-player" id="filmPlayer">
+     <div class="film-screen" id="filmScreen" aria-live="off">
+      <div class="film-intro"><div class="film-logo">GoStop <em>Live!</em></div><span>LEARN TO PLAY • PLAY ANYWHERE</span></div>
+     </div>
+     <div class="film-caption" id="filmCaption" aria-live="polite">A clear, illustrated introduction to GoStop Live!</div>
+     <div class="film-controls">
+      <div class="film-timeline">
+       <label for="filmProgress" class="sr-only">Walkthrough progress</label>
+       <input id="filmProgress" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek through the walkthrough">
+       <div class="time-row"><span id="currentTime">0:00</span><span id="totalTime">0:00</span></div>
+      </div>
+      <div class="film-buttons">
+       <div class="film-buttons-left">
+        <button class="icon-btn" id="filmPrev" aria-label="Previous scene" title="Previous scene" type="button">↶</button>
+        <button class="play-button" id="filmPlay" aria-label="Play walkthrough" type="button">▶ <span>Play</span></button>
+        <button class="icon-btn" id="filmNext" aria-label="Next scene" title="Next scene" type="button">↷</button>
+       </div>
+       <div class="film-buttons-right">
+        <button class="text-btn" id="filmCaptions" aria-pressed="true" type="button" title="Toggle on-screen captions">CC On</button>
+        <button class="text-btn" id="filmNarration" aria-pressed="false" type="button" title="Optional browser read-aloud narration">Voice Off</button>
+        <label for="filmSpeed" class="sr-only">Playback speed</label>
+        <select id="filmSpeed" aria-label="Playback speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+       </div>
+      </div>
+     </div>
+    </div>
+    <p class="film-disclosure">Interactive, chaptered animated walkthrough using the game's actual card artwork and illustrated UI demonstrations. The studio-recorded MP4 and professional narration are separate final-production assets.</p>
+   </div>
+   <aside class="chapter-panel" aria-label="Video chapters">
+    <div class="chapter-panel-top"><h3>Chapters</h3><span id="chapterCount">8 chapters</span></div>
+    <div id="chapterList" class="chapter-list"></div>
+    <div class="chapter-note"><span aria-hidden="true">✦</span> Tip: select any chapter, then read the matching guide below.</div>
+   </aside>
+  </div>
+ </section>
+ <section class="bridge-strip section-shell" aria-label="Three ways to learn">
+  <a href="#watch"><span class="bridge-icon">▶</span><b>Watch</b><small>Follow the demonstration</small></a>
+  <a href="#guide"><span class="bridge-icon">⌕</span><b>Look up</b><small>Find a rule fast</small></a>
+  <a href="#practice"><span class="bridge-icon">✦</span><b>Practice</b><small>Learn with Training Mode</small></a>
+ </section>
+ <section class="guide-section section-shell" id="guide" aria-labelledby="guideTitle">
+  <div class="section-heading">
+   <div><span class="kicker">02 / THE ILLUSTRATED REFERENCE</span><h2 id="guideTitle">Answers at your fingertips</h2><p>Use this during or after a game. Illustrated, searchable and organized for fast reference.</p></div>
+  </div>
+  <div class="guide-toolbar">
+   <div class="search-wrap"><span aria-hidden="true">⌕</span><label for="guideSearch" class="sr-only">Search help topics</label><input id="guideSearch" type="search" placeholder="Search: GO / STOP, Bomb, flick, friend link…" autocomplete="off"><button id="clearSearch" type="button" aria-label="Clear search" hidden>×</button></div>
+   <span class="search-count" id="searchCount" role="status">Browse all topics</span>
+  </div>
+  <nav class="topic-nav" aria-label="Guide sections">
+   <a href="#basics">Basics</a><a href="#controls">Controls</a><a href="#modes">Game Modes</a><a href="#cross-device">Cross-Device</a><a href="#rules">Rules</a><a href="#scores">Scoring</a><a href="#specials">Special Events</a><a href="#faq">FAQs</a>
+  </nav>
+  <section class="guide-block searchable" id="basics" data-search="what is gostop korean hwatu 48 cards 12 families game objective match cards">
+   <div class="block-head"><div><span class="block-number">01</span><h3>What is GoStop?</h3></div><button class="watch-this" data-chapter="0" type="button">Watch this chapter ▶</button></div>
+   <p class="block-lead">GoStop is a traditional Korean game played with <strong>48 Hwatu cards</strong> in 12 flower families. Each family contains four cards. Match cards by family to capture them and build scoring combinations.</p>
+   <div class="three-steps">
+    <article><div class="step-digit">01</div><b>Match families</b><p>Play a card whose flower family matches a card on the table.</p></article>
+    <article><div class="step-digit">02</div><b>Collect scoring cards</b><p>Capture Brights, Pictures, Stripes and Singles to earn points.</p></article>
+    <article><div class="step-digit">03</div><b>GO or STOP</b><p>Reach 7 points in this two-player version, then continue for more or finish the hand.</p></article>
+   </div>
+   <h4>See the 12 card families</h4>
+   <p class="soft-copy">The same family always matches, even when its cards belong to different scoring types.</p>
+   <div id="familyGallery" class="family-gallery" aria-label="All twelve GoStop card families"></div>
+  </section>
+  <section class="guide-block searchable" id="controls" data-search="computer pc mac desktop mouse click hover keyboard enter double click phone mobile android ios tap touch flick swipe hold select cancel target table capture score inspect fullscreen">
+   <div class="block-head"><div><span class="block-number">02</span><h3>Using the game</h3></div><button class="watch-this" data-chapter="2" type="button">Watch PC & phone controls ▶</button></div>
+   <p class="block-lead">GoStop Live! uses the same card rules on desktop and mobile, with input designed for each device.</p>
+   <div class="device-toggle" role="group" aria-label="Control guide device">
+    <button id="desktopGuideTab" aria-pressed="true" class="selected" type="button">▣ PC / Mac</button>
+    <button id="mobileGuideTab" aria-pressed="false" type="button">▯ Phone / Tablet</button>
+   </div>
+   <div id="desktopControls" class="controls-layout">
+    <div class="control-visual desktop-control"><div class="control-screen"><span class="control-top">GO STOP <b>LIVE!</b></span><div class="control-table" id="desktopControlCards"></div><div class="cursor-demo">↖</div><div class="control-hand">YOUR HAND · CLICK TO SELECT</div></div></div>
+    <ol class="control-steps">
+     <li><b>Inspect a card.</b> Hover over your hand; the card lifts for easier viewing.</li>
+     <li><b>Select and play.</b> Click a card, then click the selected card again to submit when required. A single eligible table match resolves automatically.</li>
+     <li><b>Pick a target.</b> If two matching table cards are offered, click the one you want to capture.</li>
+     <li><b>Play faster.</b> Use an upward mouse flick where supported. Enter can submit in supported keyboard play contexts.</li>
+     <li><b>Inspect scoring.</b> Click the score or captured-card area for details. Use Quit Game to leave deliberately.</li>
+    </ol>
+   </div>
+   <div id="mobileControls" class="controls-layout" hidden>
+    <div class="control-visual mobile-control"><div class="phone-frame"><div class="phone-camera"></div><div class="phone-table" id="mobileControlCards"></div><div class="finger-demo">☝</div><div class="phone-foot">TAP · FLICK UP · BROWSE</div></div></div>
+    <ol class="control-steps">
+     <li><b>Tap to select.</b> Tap a hand card once to lift it, then tap again to submit it.</li>
+     <li><b>Flick upward.</b> Press and move your finger sharply upward to play immediately.</li>
+     <li><b>Browse without playing.</b> Slide horizontally across hand cards; avoid an upward flick.</li>
+     <li><b>Select a matching target.</b> If prompted, tap the desired matching table card. Tap outside the hand to cancel a preselection.</li>
+     <li><b>Return from another app.</b> Re-enter fullscreen when prompted. Backgrounding should not act as an intentional Quit Game.</li>
+    </ol>
+   </div>
+   <div class="tip-line"><b>Helpful controls:</b> Tap or click a player to view profile information. Open your score to inspect point calculations. Captured cards are grouped by type.</div>
+  </section>
+  <section class="guide-block searchable" id="modes" data-search="training friendly free solo play with friend competitive ranked online auto match browse search player friends invitation coins leaderboard notifications account login">
+   <div class="block-head"><div><span class="block-number">03</span><h3>Choose how you play</h3></div><button class="watch-this" data-chapter="3" type="button">Watch game modes ▶</button></div>
+   <div class="mode-grid">
+    <article><span class="pill pill-free">FRIENDLY</span><h4>Training Mode</h4><p>Play against the computer with coaching, suggested cards, explanations and an end-of-game review.</p><small>Best first game</small></article>
+    <article><span class="pill pill-free">FRIENDLY</span><h4>Solo Play</h4><p>Play casually against the computer, without ranked Coins or leaderboard impact.</p><small>No account competition</small></article>
+    <article><span class="pill pill-free">FRIENDLY</span><h4>Play With Friend</h4><p>Create a room and share the invitation link. Your friend follows the link to join the same match.</p><small>Share a guest invitation link</small></article>
+    <article><span class="pill pill-rank">COMPETITIVE</span><h4>Solo</h4><p>Play against the computer with ranked Coins and progress tied to your signed-in account.</p><small>Account required</small></article>
+    <article><span class="pill pill-rank">COMPETITIVE</span><h4>Online</h4><p>Challenge other players using Auto Match, Browse Top 10, Search Player, or your Friends list.</p><small>Requests, rankings and virtual Coins</small></article>
+   </div>
+   <div class="tip-line"><b>Coin distinction:</b> Competitive games use virtual in-game Coins and leaderboard records. Friendly games do not change competitive rankings.</div>
+  </section>
+  <section class="guide-block searchable" id="cross-device" data-search="continue pc to phone mobile to computer desktop switch devices same account synchronize resume competitive solo seat friend reconnection invitation link background session">
+   <div class="block-head"><div><span class="block-number">04</span><h3>Continue across devices</h3></div><button class="watch-this" data-chapter="4" type="button">Watch device continuity ▶</button></div>
+   <p class="block-lead">Use the right continuation path for the mode you're playing. Switching devices does not mean starting a second unrelated match.</p>
+   <div class="handoff-graphic"><div class="handoff-device"><b>▣ PC / MAC</b><span>Same match</span></div><div class="handoff-arrow"><span>→</span><small>SYNC / RECONNECT</small><span>←</span></div><div class="handoff-device"><b>▯ PHONE</b><span>Continue play</span></div></div>
+   <div class="handoff-steps">
+    <article><div class="step-digit">A</div><h4>Competitive Solo · same account</h4><p>Sign into the same account on the second device. Use the existing active session/Continue Game path when offered. Each action must be accepted by the game authority, and the other device should reflect the result.</p></article>
+    <article><div class="step-digit">B</div><h4>Friendly Play With Friend · same seat</h4><p>Return with the original invitation and the same browser's saved guest credential, where available. A backgrounded phone can reconnect rather than ending the match. Don't open a second unrelated room.</p></article>
+    <article><div class="step-digit">C</div><h4>Competitive Online · reconnect</h4><p>Return to your signed-in account and use the game's existing resume flow while the match is recoverable. Competitive timing and abandonment rules still apply.</p></article>
+   </div>
+   <div class="truth-note">Actual continuity depends on account/session state, the mode, and the browser's saved credentials. Device handoff and reconnection should be demonstrated and verified on real hardware before the final recorded film is published.</div>
+  </section>
+  <section class="guide-block searchable" id="rules" data-search="how to play match capture family played card draw pile floor two table match target four cards deck seven points turn">
+   <div class="block-head"><div><span class="block-number">05</span><h3>How to play a turn</h3></div><button class="watch-this" data-chapter="5" type="button">Watch card matching ▶</button></div>
+   <div class="rules-flow"><div class="rules-phase"><span>YOUR HAND</span><div class="rule-card-wrap" id="turnHand"></div><b>Play one card</b></div><div class="rules-arrow">→</div><div class="rules-phase"><span>TABLE</span><div class="rule-card-wrap" id="turnTable"></div><b>Match by family</b></div><div class="rules-arrow">→</div><div class="rules-phase"><span>DRAW PILE</span><div class="rule-card-back">GO<br>STOP</div><b>Flip the next card</b></div></div>
+   <div class="two-column">
+    <article><h4>If a card matches</h4><p>You capture the matching family cards. If there are two legal table targets, select which one to take. The drawn card is resolved using the same family-matching rule.</p></article>
+    <article><h4>If nothing matches</h4><p>The played card remains on the table unless a special event applies. You then resolve the drawn card. Continue until the hand ends or a player declares STOP.</p></article>
+   </div>
+   <div class="tip-line"><b>Remember:</b> Cards match by flower/month family, not by whether the card is a Bright, Picture, Stripe, or Single.</div>
+  </section>
+  <section class="guide-block searchable" id="scores" data-search="score scoring points bright rain picture birdies stripe red blue plain single double pi go stop 7 points total">
+   <div class="block-head"><div><span class="block-number">06</span><h3>Scoring at a glance</h3></div><button class="watch-this" data-chapter="6" type="button">Watch scoring ▶</button></div>
+   <div class="score-grid">
+    <article><div class="score-icon bright-mark">光</div><h4>Brights</h4><div id="scoreBright" class="score-cards"></div><p>3 with Rain Bright: <b>2 pts</b><br>3 without Rain: <b>3 pts</b><br>4: <b>4 pts</b> · All 5: <b>15 pts</b></p></article>
+    <article><div class="score-icon picture-mark">鳥</div><h4>Pictures</h4><div id="scorePicture" class="score-cards"></div><p>5 Pictures: <b>1 pt</b>, +1 per additional Picture. Three special bird pictures (5-BIRDIES): <b>+5 pts</b>.</p></article>
+    <article><div class="score-icon stripe-mark">帯</div><h4>Stripes</h4><div id="scoreStripe" class="score-cards"></div><p>5 Stripes: <b>1 pt</b>, +1 per additional Stripe. Complete any Red, Blue or Plain 3-Stripe set: <b>+3 pts</b>.</p></article>
+    <article><div class="score-icon single-mark">花</div><h4>Singles</h4><div id="scoreSingle" class="score-cards"></div><p>10 Singles: <b>1 pt</b>, +1 per additional Single. 2× Singles count as two; the Sake Cup can count as a Picture or two Singles.</p></article>
+   </div>
+  </section>
+  <section class="guide-block searchable" id="specials" data-search="special events shake bomb blank cards poop first poop three poops triple poop auto win seven points kiss jjok flush ttadak sweep conquer godori birdies">
+   <div class="block-head"><div><span class="block-number">07</span><h3>Special events and combinations</h3></div><button class="watch-this" data-chapter="6" type="button">Watch special events ▶</button></div>
+   <div class="special-grid">
+    <article><div class="special-symbol">✦</div><h4>Shake</h4><p>Reveal three matching hand cards when offered. A successful Shake can double the final settlement if you win.</p></article>
+    <article><div class="special-symbol">✹</div><h4>Bomb</h4><p>Use three cards from one family against the fourth on the table. Capture the family, steal a Single and receive blank-turn credits.</p></article>
+    <article><div class="special-symbol">↻</div><h4>Poop (뻑)</h4><p>Your played, table and drawn cards form a same-family stack. Special Poop bonuses apply.</p></article>
+    <article><div class="special-symbol">+7</div><h4>First Poop</h4><p>The first Poop awards 7 points and triggers the early GO/STOP opportunity under this two-player variant.</p></article>
+    <article class="special-emphasis"><div class="special-symbol">3×</div><h4>Three Poops</h4><p><strong>Automatic win at 7 base points</strong> after the third Poop in a single game. No GO/STOP choice.</p></article>
+    <article><div class="special-symbol">♡</div><h4>Kiss (쪽)</h4><p>The drawn card matches the card you just played after an initially unmatched play.</p></article>
+    <article><div class="special-symbol">≋</div><h4>Flush (따닥)</h4><p>Two matching cards on the table, your third played, then the fourth drawn: capture all four.</p></article>
+    <article><div class="special-symbol">✧</div><h4>Clean Sweep</h4><p>Clear the live table through a capture; take the applicable Single bonus.</p></article>
+    <article><div class="special-symbol">★</div><h4>5-BIRDIES!</h4><p>Capture the exact three bird Pictures from Plum, Vine and Hill to add 5 points.</p></article>
+    <article><div class="special-symbol">四</div><h4>Conquer (Chongtong)</h4><p>Being dealt all four cards of one family at the opening is a special immediate win.</p></article>
+   </div>
+  </section>
+  <section class="guide-block searchable" id="go-stop" data-search="go stop seven points 7 continue risk double multiplier first go second go third go win loss settlement">
+   <div class="block-head"><div><span class="block-number">08</span><h3>GO or STOP?</h3></div><button class="watch-this" data-chapter="7" type="button">Watch the decision ▶</button></div>
+   <p class="block-lead">At the regular 7-point threshold in a two-player game, choose whether to end the hand or try to score more. Special immediate wins are exceptions.</p>
+   <div class="go-stop-grid"><article class="stop-card"><span class="decision-word">STOP</span><h4>Bank your win</h4><p>Finish the hand now with your current points and applicable settlement rules.</p></article><article class="go-card"><span class="decision-word">GO</span><h4>Keep playing</h4><p>Continue for a bigger reward, but take the risk that your opponent scores or finishes first.</p></article></div>
+   <div class="two-column"><article><h4>First and second GO</h4><p>Your first GO adds one point; your second GO means two added points in total, subject to the settlement rules.</p></article><article><h4>Third GO onward</h4><p>The third GO doubles the settlement, the fourth GO makes it ×4, and each additional GO increases the multiplier.</p></article></div>
+   <div class="tip-line"><b>Simple principle:</b> Consider the opponent's next-turn scoring opportunities, your remaining guaranteed matches and the cost of losing after GO.</div>
+  </section>
+  <section class="guide-block searchable" id="faq" data-search="questions troubleshooting room link fullscreen refresh background browser notifications account lost score help support pause quit friend">
+   <div class="block-head"><div><span class="block-number">09</span><h3>Common questions</h3></div></div>
+   <div class="faq-list">
+    <details><summary>Can a friend join without a competitive account?</summary><p>Friendly Play With Friend uses a shareable guest invitation. Follow the invite link and the on-screen join instructions. Competitive access may require sign-in.</p></details>
+    <details><summary>Why did the game ask me to enter full screen?</summary><p>On mobile, full screen gives cards more room and helps touch gestures. Follow the on-screen prompt. If a particular browser blocks full screen, continue with the supported fallback.</p></details>
+    <details><summary>Can I return after opening another app?</summary><p>Returning from the background should not be treated as choosing Quit Game. Your ability to rejoin depends on the current game mode and session timing. Use the offered resume/reconnect path.</p></details>
+    <details><summary>How do I play a Bomb blank card?</summary><p>When you have no regular hand cards left and Bomb blank turns are available, use a blank card to flip the next deck card. The Training coach can highlight this move.</p></details>
+    <details><summary>Where can I see how my points were calculated?</summary><p>Click or tap your score or captured-card area. Scoring categories and captured cards can be inspected during play.</p></details>
+    <details><summary>How do I practice without affecting my ranking?</summary><p>Choose Friendly Gaming → Training Mode or Solo Play. Training adds move recommendations and explanations.</p></details>
+   </div>
+  </section>
+  <section class="practice-callout" id="practice"><div><span class="kicker">03 / PRACTICE WHAT YOU LEARNED</span><h2>Ready for your first hand?</h2><p>Training Mode walks through your decisions with suggested cards and explanations. Start there, then play with friends when you're comfortable.</p></div><button type="button" id="practiceBtn">Start Training Mode <span aria-hidden="true">↗</span></button></section>
+ </section>
+</main>
+<footer class="footer section-shell"><div><span class="mark">GoStop <em>Live!</em></span><span> PLAYER GUIDE</span></div><p>Game help for the development preview. Use the in-game guide for the currently deployed rule set.</p><a href="#top">Back to top ↑</a></footer>
+<div class="mini-toast" id="learnToast" role="status" aria-live="polite" hidden></div>
+<script src="./game-engine.js"></script>
+<script src="./learn-center.js?v=20261129-1"></script>
+</body>
+</html>
