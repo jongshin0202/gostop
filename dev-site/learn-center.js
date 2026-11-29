@@ -192,6 +192,7 @@ const skipScene=dir=>{
  setScene(next);
 };
 const jumpChapter=i=>{
+ if(mode==='quick')toggleMode('full');
  const next=findIndexByChapter(i);
  if(next>=0){document.getElementById('watch').scrollIntoView({behavior:'smooth'});setScene(next);setPlaying(true);}
  else toast('Select Complete tour to watch this chapter.');
