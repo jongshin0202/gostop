@@ -108,3 +108,26 @@ test('Cancel prevents an Auto Match start queued behind a stalled search from re
  assert.equal(sender.autoMatching,false);
  assert.equal(sender.socket.messages.some(m=>m.type==='autoMatchCandidate'),false);
 });
+test('unresponsive directory search emits recoverable error rather than spinning indefinitely',async()=>{
+ const {lobby,sender}=fixture(async()=>new Response(JSON.stringify({ok:true,busy:false}),{status:200}));
+ lobby.search=()=>new Promise(()=>{});
+ const deadline=lobby.devBusyDeadline.bind(lobby);
+ lobby.devBusyDeadline=(promise)=>deadline(promise,40);
+ await lobby.handle(sender,JSON.stringify({type:'search',query:'Jung'}));
+ assert.ok(sender.socket.messages.some(m=>m.type==='searchResults'&&m.partial));
+ await new Promise(resolve=>setTimeout(resolve,95));
+ const error=sender.socket.messages.find(m=>m.type==='searchError');
+ assert.equal(error?.query,'Jung');
+ assert.match(error?.message||'',/temporarily unavailable/i);
+});
+test('stale directory-search failures never replace a newer player search',async()=>{
+ const {lobby,sender}=fixture(async()=>new Response(JSON.stringify({ok:true,busy:false}),{status:200}));
+ lobby.search=()=>new Promise(()=>{});
+ const deadline=lobby.devBusyDeadline.bind(lobby);
+ lobby.devBusyDeadline=(promise)=>deadline(promise,40);
+ await lobby.handle(sender,JSON.stringify({type:'search',query:'Jung'}));
+ await lobby.handle(sender,JSON.stringify({type:'search',query:'Veg'}));
+ await new Promise(resolve=>setTimeout(resolve,95));
+ const errors=sender.socket.messages.filter(m=>m.type==='searchError');
+ assert.deepEqual(errors.map(m=>m.query),['Veg']);
+});
