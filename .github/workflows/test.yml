@@ -48,6 +48,13 @@ jobs:
           node --check server/development-friendly-room-core.mjs
           node --check server/lobby-development.mjs
           node --check server/development-account-store.mjs
+      - name: Compile and verify bounded DEV-only Competitive Online lobby
+        run: |
+          node --check dev-site/instrument-dev-lobby-availability.mjs
+          node --check dev-site/build-dev-lobby-guard.mjs
+          node dev-site/build-dev-lobby-guard.mjs
+          node --check dev-site/worker-dist/server/lobby-development.mjs
+          node --test tests/dev-online-authority-timeout.test.mjs
       - name: Regression tests
         run: node --test tests/*.test.js
       - name: Isolated Training learner syntax and cadence tests
