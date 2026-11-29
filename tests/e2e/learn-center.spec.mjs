@@ -46,7 +46,7 @@ test('chaptered walkthrough supports play, pause, next, seeking and a 90-second 
  await page.locator('#quickTourBtn').click();
  await expect(page.locator('#quickTourBtn')).toHaveAttribute('aria-pressed','true');
  await expect(page.locator('#totalTime')).toHaveText('1:30');
- await page.locator('#filmProgress').fill('800');
+ await page.locator('#filmProgress').evaluate(el=>{el.value='800';el.dispatchEvent(new Event('input',{bubbles:true}));});
  expect(Number(await page.locator('#filmProgress').inputValue())).toBeGreaterThanOrEqual(700);
  await page.locator('#filmPlay').click();
  await expect(page.locator('#filmPlay')).toHaveAttribute('aria-label','Pause walkthrough');
