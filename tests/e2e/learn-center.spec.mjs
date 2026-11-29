@@ -16,8 +16,13 @@ async function openGame(page){
    body:JSON.stringify({ok:true,global:[],monthly:[],friends:[],incoming:[],outgoing:[],history:[]})});
  });
  await page.goto('/dev-site/dist/',{waitUntil:'domcontentloaded'});
- await expect(page.locator('#gostopBootSplash.gostop-boot-ready')).toBeVisible({timeout:15000});
- await page.locator('#gostopBootSplash').click();
+ const splash=page.locator('#gostopBootSplash.gostop-boot-ready');
+ const menu=page.locator('.gostop-main-menu');
+ // Both are valid: most desktop sessions display the menu directly; first-use
+ // mobile sessions may require an explicit boot/fullscreen gesture.
+ await expect.poll(async()=>await menu.isVisible()||await splash.isVisible(),{timeout:15000}).toBe(true);
+ if(await splash.isVisible())await splash.click();
+ await expect(menu).toBeVisible({timeout:15000});
  await expect(page.locator('#howToBtn')).toBeVisible();
 }
 test('standalone guide loads 8 chapters, 12 real-card families and all rules sections',async({page})=>{
