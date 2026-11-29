@@ -68,3 +68,31 @@ draft weights remain. A valid digest is not proof of deployment authorization
 or an evaluation/holdout pass. Do not commit actual model weights to Git,
 copy the development training database, or deploy this snapshot to production
 without a separate reviewed and authorized promotion flow and rollback.
+
+## Immutable first-release model candidate (development preparation only)
+
+For the first production release, prefer a fixed model snapshot bundled with
+the reviewed Training UI over a continuously mutable live publisher. This
+limits each release to one explicit model version and allows the prior
+production deployment to be restored independently of Training feedback.
+Continue expert learning in development, then promote newly validated
+versions deliberately after regression and device acceptance tests.
+
+The offline candidate step is:
+
+```sh
+node scripts/verify-training-release-snapshot.mjs /path/to/snapshot.json
+node scripts/stage-training-model-release.mjs /path/to/snapshot.json /safe/staging/dir
+```
+
+If the current activated weights are acceptable but new unactivated draft
+feedback is pending, only stage them after explicit acknowledgement with
+`--accept-last-activated`; no draft weights are exported or discarded.
+The candidate manifest deliberately marks `evaluation: NOT_RUN`,
+`ownerApproval: NOT_GRANTED`, and
+`productionDeploymentAuthorized: false`. This script makes **no network
+requests, production changes, deployments or game-engine edits**.
+The release integrator must still connect the reviewed immutable bundle to
+the separate production Training advice layer, run holdout/regression tests
+and live-device acceptance, and obtain explicit production authorization.
+Do not treat package creation as model activation or release approval.
