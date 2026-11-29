@@ -89,3 +89,22 @@ test('Challenge Cancel bypasses slow social profile lookup without recreating a 
  assert.ok(receiver.socket.messages.some(m=>m.type==='challengeCancelled'&&m.requestId===id));
  void blocked;
 });
+test('Cancel prevents an Auto Match start queued behind a stalled search from restarting itself',async()=>{
+ const {lobby,sender}=fixture(async()=>new Response(JSON.stringify({ok:true,busy:false}),{status:200}));
+ let release;
+ lobby.queueRecommendations=()=>{};
+ lobby.leaderboardRows=()=>new Promise(resolve=>{if(!release)release=resolve;});
+ const stalled=lobby.enqueueClientMessage(sender,JSON.stringify({type:'socialProfiles',accountIds:['receiver']}));
+ await new Promise(resolve=>setTimeout(resolve,12));
+ const queued=lobby.enqueueClientMessage(sender,JSON.stringify({type:'autoMatchStart'}));
+ await Promise.race([
+  lobby.enqueueClientMessage(sender,JSON.stringify({type:'autoMatchCancel'})),
+  new Promise((_,reject)=>setTimeout(()=>reject(Error('Cancel stuck')),250))
+ ]);
+ assert.equal(sender.autoMatching,false);
+ assert.equal(typeof release,'function');
+ release(new Map());
+ await stalled;await queued;
+ assert.equal(sender.autoMatching,false);
+ assert.equal(sender.socket.messages.some(m=>m.type==='autoMatchCandidate'),false);
+});
