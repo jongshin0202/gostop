@@ -14,7 +14,7 @@
  <div class="header-inner">
   <a class="wordmark" href="#top" aria-label="GoStop Live learning center"><span class="mark">GoStop <em>Live!</em></span><span class="mark-suffix">LEARN</span></a>
   <nav class="top-links" aria-label="Learning center navigation">
-   <a href="#watch">Watch</a><a href="#guide">Guide</a><a href="#controls">Controls</a><a href="#rules">Rules</a>
+   <a href="#game-videos">Watch</a><a href="#guide">Guide</a><a href="#controls">Controls</a><a href="#rules">Rules</a>
   </nav>
   <button class="back-game" id="backToGame" type="button"><span aria-hidden="true">↩</span> Back to Game</button>
  </div>
@@ -26,7 +26,7 @@
    <h1 id="heroTitle">Learn the game.<br><span>Play anywhere.</span></h1>
    <p class="hero-description">New to GoStop? Start with the big picture. Already playing? Find the exact rule, control, or strategy you need in seconds.</p>
    <div class="hero-actions">
-    <a class="primary-cta" href="#watch" id="heroWatch"><span aria-hidden="true">▶</span> Watch the walkthrough</a>
+    <a class="primary-cta" href="#game-videos" id="heroWatch"><span aria-hidden="true">▶</span> Watch the walkthrough</a>
     <a class="secondary-cta" href="#guide">Browse the illustrated guide <span aria-hidden="true">↗</span></a>
    </div>
    <div class="hero-proof"><span>◈ Real Hwatu cards</span><span>◈ PC & phone</span><span>◈ Friends & competition</span></div>
@@ -37,9 +37,37 @@
    <div class="hero-art-tag"><b>48</b><span>cards · 12 families</span></div>
   </div>
  </section>
- <section class="watch-section section-shell" id="watch" aria-labelledby="watchTitle">
+ <section class="recorded-video-section section-shell" id="game-videos" aria-labelledby="gameVideosTitle">
   <div class="section-heading">
-   <div><span class="kicker">01 / LEARN BY WATCHING</span><h2 id="watchTitle">See how it works</h2><p>Chaptered, captioned demonstrations. Jump directly to the topic you care about.</p></div>
+    <div><span class="kicker">01 / GAME-ACCURATE VIDEO WALKTHROUGHS</span><h2 id="gameVideosTitle">Watch the actual game visuals</h2><p>Silent, captioned tours using GoStop Live! development screen captures and the exact card artwork used by the game. No computer-generated voice or substitute images.</p></div>
+  </div>
+  <div class="recorded-video-grid">
+    <article class="recorded-video-card">
+      <div class="recorded-video-meta"><h3>Complete tour</h3><span>7 min 32 sec</span></div>
+      <video controls playsinline preload="metadata" width="1280" height="720" aria-label="Complete silent GoStop Live tutorial using original game visuals">
+        <source src="./media/tutorial/GoStop_Live_Full_Game_Visuals_Silent.mp4" type="video/mp4">
+        <track kind="captions" src="./media/tutorial/GoStop_Live_Full_Game_Visuals_Silent.vtt" srclang="en" label="English captions" default>
+        <p>Video playback is unavailable in this browser. Use the download link below.</p>
+      </video>
+      <p class="recorded-video-description">Eight chapters covering GoStop rules, PC and mobile controls, Friendly and Competitive Gaming, cross-device features, scoring and GO/STOP.</p>
+      <div class="recorded-video-actions"><a href="./media/tutorial/GoStop_Live_Full_Game_Visuals_Silent.mp4" download>Download full MP4</a><a href="./media/tutorial/GoStop_Live_Full_Game_Visuals_Silent_Transcript.md">Read transcript</a></div>
+    </article>
+    <article class="recorded-video-card">
+      <div class="recorded-video-meta"><h3>Quick start</h3><span>1 min 37 sec</span></div>
+      <video controls playsinline preload="metadata" width="1280" height="720" aria-label="Quick Start silent GoStop Live tutorial using original game visuals">
+        <source src="./media/tutorial/GoStop_Live_Quick_Start_Game_Visuals_Silent.mp4" type="video/mp4">
+        <track kind="captions" src="./media/tutorial/GoStop_Live_Quick_Start_Game_Visuals_Silent.vtt" srclang="en" label="English captions" default>
+        <p>Video playback is unavailable in this browser. Use the download link below.</p>
+      </video>
+      <p class="recorded-video-description">A short introduction to matching, controls, modes, continuing across screens and deciding GO or STOP.</p>
+      <div class="recorded-video-actions"><a href="./media/tutorial/GoStop_Live_Quick_Start_Game_Visuals_Silent.mp4" download>Download quick MP4</a><a href="./media/tutorial/GoStop_Live_Quick_Start_Game_Visuals_Silent_Transcript.md">Read transcript</a></div>
+    </article>
+  </div>
+  <p class="recorded-video-note"><strong>Footage note:</strong> The videos contain actual development UI captures and the original game deck. The PC/phone continuity chapter explains the feature; it is not presented as a verified recording of two simultaneously connected devices. Artwork credit: Spenĉjo after Marcus Richert and Louie Mantia Jr., CC BY-SA 4.0.</p>
+</section>
+<section class="watch-section section-shell" id="watch" aria-labelledby="watchTitle">
+  <div class="section-heading">
+   <div><span class="kicker">01 / LEARN BY WATCHING</span><h2 id="watchTitle">See how it works</h2><p>An additional interactive, captioned diagram player. For game-accurate footage and card art, use the silent videos above.</p></div>
    <div class="video-mode-switch" role="group" aria-label="Video length">
     <button id="fullTourBtn" class="selected" aria-pressed="true" type="button">Complete tour</button>
     <button id="quickTourBtn" aria-pressed="false" type="button">Quick start · 90 sec</button>
@@ -66,14 +94,14 @@
        </div>
        <div class="film-buttons-right">
         <button class="text-btn" id="filmCaptions" aria-pressed="true" type="button" title="Toggle on-screen captions">CC On</button>
-        <button class="text-btn" id="filmNarration" aria-pressed="false" type="button" title="Optional browser read-aloud narration">Voice Off</button>
+        
         <label for="filmSpeed" class="sr-only">Playback speed</label>
         <select id="filmSpeed" aria-label="Playback speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
        </div>
       </div>
      </div>
     </div>
-    <p class="film-disclosure">Interactive, chaptered animated walkthrough using the game's actual card artwork and illustrated UI demonstrations. The studio-recorded MP4 and professional narration are separate final-production assets.</p>
+    <p class="film-disclosure">Interactive, chaptered animated walkthrough using the game's actual card artwork and illustrated UI demonstrations. The game-accurate silent MP4s appear above. Professional recorded gameplay narration remains a separate future production asset.</p>
    </div>
    <aside class="chapter-panel" aria-label="Video chapters">
     <div class="chapter-panel-top"><h3>Chapters</h3><span id="chapterCount">8 chapters</span></div>
