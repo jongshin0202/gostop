@@ -62,5 +62,7 @@ export function instrumentDevLobbyAvailability(source){
  '  async acceptAutoMatchCandidate(client,requestedAccountId=null){\n    const acceptSeq=client.devAutoMatchSeq||0;');
  once('    if(!await this.accountsFreeForCompetitive(client.account.id,target.account.id)){',
  '    const isFree=await this.accountsFreeForCompetitive(client.account.id,target.account.id);\n    if(!client.autoMatching||(client.devAutoMatchSeq||0)!==acceptSeq)return false;\n    if(!isFree){');
+ once('      const task=this.search(client,query).then(players=>{',
+ '      const task=this.devBusyDeadline(this.search(client,query),2500).then(players=>{');
  return out;
 }
