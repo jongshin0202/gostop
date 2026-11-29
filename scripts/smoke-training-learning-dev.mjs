@@ -17,3 +17,8 @@ const pre=await fetch(endpoint+'/api/training/feedback',{method:'OPTIONS',header
   'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'authorization,content-type'},signal:AbortSignal.timeout(12000)});
 if(pre.status!==204||pre.headers.get('access-control-allow-origin')!==dev)throw new Error('Learning CORS preflight failed');
 console.log('PASS development-only feedback preflight');
+const guarded=await fetch(endpoint+'/api/training/release-snapshot',opts);
+if(guarded.status!==401)throw new Error('Unauthenticated model export exposed: '+guarded.status);
+const crossed=await fetch(endpoint+'/api/training/release-snapshot',{headers:{Origin:'https://gostoplive.com'},signal:AbortSignal.timeout(12000)});
+if(crossed.status!==403)throw new Error('Production origin accessed development weights: '+crossed.status);
+console.log('PASS authenticated-only read-only release snapshot route');
