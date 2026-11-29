@@ -1,7 +1,7 @@
 /* Offline-only production CANDIDATE packager. NEVER deploys, uploads or changes live state. */
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
-import {resolve,join} from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {resolve,join,dirname} from 'node:path';
+import {pathToFileURL,fileURLToPath} from 'node:url';
 import {validateReleasePayload,snapshotDigest} from '../training-learning/release-snapshot.mjs';
 export async function stageTrainingRelease(inputPath,outputDirectory,{allowPendingDraft=false}={}){
  const value=JSON.parse(await readFile(inputPath,'utf8'));
@@ -13,7 +13,10 @@ export async function stageTrainingRelease(inputPath,outputDirectory,{allowPendi
   sha256!==await snapshotDigest(payload))throw Error('REJECTED_INVALID_OR_TAMPERED_SNAPSHOT');
  if(payload.pendingUnactivatedWeights&&!allowPendingDraft)
   throw Error('REJECTED_PENDING_DRAFT_WEIGHTS: use explicit --accept-last-activated to stage only active weights');
- const out=resolve(outputDirectory),short=sha256.slice(0,16),version=payload.version;
+ const out=resolve(outputDirectory),repoRoot=resolve(dirname(fileURLToPath(import.meta.url)),'..');
+ if(out===repoRoot||out.startsWith(repoRoot+'/'))
+  throw Error('REJECTED_IN_REPOSITORY_STAGING: use a safe directory outside the source repository');
+ const short=sha256.slice(0,16),version=payload.version;
  const base='gostop-training-v'+version+'-'+short;
  const manifest={schema:'gostop-training-release-candidate/v1',
   sourceSnapshotSha256:sha256,modelVersion:version,activatedAt:payload.activatedAt,

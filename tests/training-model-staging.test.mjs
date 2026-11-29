@@ -54,6 +54,13 @@ test('extra sensitive fields cannot enter the candidate bundle',async()=>{
   await assert.rejects(()=>stageTrainingRelease(t.file,join(t.dir,'staged')),/EXTRA_OR_MISSING/);
  }finally{await rm(t.dir,{recursive:true,force:true});}
 });
+test('never stage proprietary model weights inside source repository',async()=>{
+ const t=await setup();
+ try{
+  await assert.rejects(()=>stageTrainingRelease(t.file,new URL('..',import.meta.url).pathname),
+   /IN_REPOSITORY_STAGING/);
+ }finally{await rm(t.dir,{recursive:true,force:true});}
+});
 test('new draft requires explicit decision; opt-in still stages only active weights',async()=>{
  const t=await setup(true);
  try{
