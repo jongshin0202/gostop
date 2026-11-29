@@ -9,6 +9,8 @@
  css.textContent=`
   #learnCenterBtn{border:1px solid #c7a669;background:rgba(48,77,53,.83);color:#efd6a4;font-weight:800;letter-spacing:.015em}
   #learnCenterBtn:hover{background:#214c39}
+  #howToDialog .tutorial-video-actions{flex-wrap:wrap!important}
+  #howToDialog #learnCenterOpenFromTutorial{order:-1;flex:1 1 100%!important;width:100%;min-width:0!important;line-height:1.25}
   .learn-center-cta{background:linear-gradient(120deg,#e3c688,#cba363);color:#163528;border:0;border-radius:8px;padding:11px 16px;font-weight:900;cursor:pointer}
   .learn-center-cta:hover{filter:brightness(1.08)}
   .learn-center-modal[hidden]{display:none!important}
