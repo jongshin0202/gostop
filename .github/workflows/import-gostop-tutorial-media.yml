@@ -28,7 +28,7 @@ jobs:
             curl --fail --location --retry 5 --retry-all-errors --max-time 90 --silent --show-error "$base/${name}_Transcript.md" -o "dev-site/media/tutorial/${name}_Transcript.md"
           done
           echo "900b3a4ffa1316751079fbef0af086476a9402191238074bb910da894b9c248e  dev-site/media/tutorial/GoStop_Live_Full_Game_Visuals_Silent.mp4" | sha256sum -c -
-          echo "32a6b4a71a6aa0e306342024389592cdd7c2f178d8964dc4c28d31b34  dev-site/media/tutorial/GoStop_Live_Quick_Start_Game_Visuals_Silent.mp4" | sha256sum -c -
+          echo "32a6b4a71a6aa0e306342024389592cdd7c2f178d8964dc4c28c4e6a28d31b34  dev-site/media/tutorial/GoStop_Live_Quick_Start_Game_Visuals_Silent.mp4" | sha256sum -c -
           for video in dev-site/media/tutorial/*.mp4; do
             ffprobe -v error -show_entries stream=codec_type -of csv=p=0 "$video" | grep -qx video
             ! ffprobe -v error -show_entries stream=codec_type -of csv=p=0 "$video" | grep -q audio
