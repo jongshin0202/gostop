@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const source=read('dev-site/build.mjs');
@@ -26,7 +27,7 @@ test('dev build includes only isolated learning-center files and does not modify
 test('standalone help has all requested learning topics and an accessible video controller',()=>{
  for(const id of ['watch','guide','basics','controls','modes','cross-device','rules','scores','specials','go-stop','faq','practice'])
   assert.match(markup,new RegExp('id="'+id+'"'));
- for(const id of ['filmPlay','filmProgress','filmPrev','filmNext','filmCaptions','filmNarration','filmSpeed','quickTourBtn','guideSearch'])
+ for(const id of ['filmPlay','filmProgress','filmPrev','filmNext','filmCaptions','filmSpeed','quickTourBtn','guideSearch'])
   assert.match(markup,new RegExp('id="'+id+'"'));
  assert.match(markup,/aria-label="Seek through the walkthrough"/);
  assert.match(markup,/Quick start · 90 sec/);
@@ -38,7 +39,7 @@ test('walkthrough offers all chapters, subtitles, seek, quick mode and navigatio
  assert.match(logic,/chapterDefs/);
  assert.match(logic,/requestAnimationFrame\(tick\)/);
  assert.match(logic,/filmProgress/);
- assert.match(logic,/speechSynthesis/);
+ assert.doesNotMatch(logic,/speechSynthesis|SpeechSynthesisUtterance|speechStop|voiceOn/);
  assert.match(logic,/quickScenes/);
  assert.doesNotMatch(logic,/fetch\s*\(/);
  assert.doesNotMatch(logic,/localStorage\.setItem|sessionStorage\.setItem|submitAction\s*\(/);
@@ -61,4 +62,30 @@ test('launcher preserves existing How-to handlers, keeps overlay safe and does n
  assert.match(launcher,/e\.source!==frame\.contentWindow/);
  assert.match(launcher,/Finish or quit the current game/);
  assert.doesNotMatch(launcher,/gameState\s*=|delete.*account|resetGame\s*\(/);
+});
+
+test('original-game tutorial videos are silent and have exact verified bytes, captions and development-only build paths',()=>{
+ const videos=[
+  ['GoStop_Live_Full_Game_Visuals_Silent','900b3a4ffa1316751079fbef0af086476a9402191238074bb910da894b9c248e'],
+  ['GoStop_Live_Quick_Start_Game_Visuals_Silent','32a6b4a71a6aa0e306342024389592cdd7c2f178d8964dc4c28c4e6a28d31b34']
+ ];
+ assert.match(markup,/id="game-videos"/);
+ assert.match(markup,/<video controls playsinline/);
+ assert.match(markup,/kind="captions"/);
+ assert.match(markup,/Spenc|Spenĉjo/);
+ assert.doesNotMatch(markup,/id="filmNarration"/);
+ for(const [name,digest] of videos){
+  for(const ext of ['mp4','vtt']){
+   const file='dev-site/media/tutorial/'+name+'.'+ext;
+   const bytes=readFileSync(new URL('../'+file,import.meta.url));
+   assert.ok(bytes.length>100, file);
+   if(ext==='mp4'){
+    assert.equal(bytes.toString('ascii',4,8),'ftyp');
+    assert.equal(createHash('sha256').update(bytes).digest('hex'),digest);
+   }
+   assert.ok(source.includes(name+'.'+(ext==='mp4'?'mp4':ext))||source.includes("basename+'.'+ext"));
+   assert.ok(markup.includes('media/tutorial/'+name+'.'+ext));
+  }
+  assert.ok(markup.includes(name+'_Transcript.md'));
+ }
 });
