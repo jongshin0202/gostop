@@ -10,14 +10,14 @@ regardless of which feedback choice the player selects.
 
 Evaluate after each **completed** Training game, never after a partial/abandoned session:
 
-1. Every **20 completed games** since the last successful live model update, OR
-2. At least one disagreement occurred before the most recent **10 consecutive completed
-   games with no recommendation disagreement** (the last disagreement was game 11 or earlier).
+1. Every **10 completed games** since the last successful development model activation, OR
+2. At least one disagreement occurred before the most recent **5 consecutive completed
+   games with no recommendation disagreement** (the disagreement occurred before that clean streak).
 
 The counters are per expert training stream, durable on the Cloudflare server, and idempotent
-per game ID. The 10-game condition is not met by ten clean games without any prior
-disagreement. A new disagreement resets the clean streak. The 20-game counter resets
-only after a successfully acknowledged live update, not after preparing a candidate.
+per game ID. The 5-clean-game condition requires an earlier disagreement. The 10-game
+condition does not. A new disagreement resets the clean streak. The cadence
+resets only after the development Worker acknowledges persisted active weights.
 
 ## Required promotion sequence
 
@@ -40,14 +40,31 @@ only after a successfully acknowledged live update, not after preparing a candid
 
 ## Current implementation boundary
 
-As of this branch, the development service persistently counts completed games
-and produces an isolated pending candidate when eligible and new learning exists.
-It intentionally returns `publishedToLive: false`. The production-model
-publisher, activation acknowledgement, live recommendation integration,
-holdout gate and rollback workflow are **not yet connected**. This branch must
+As of this branch, the development service counts completed games and
+automatically activates a versioned **development-only** snapshot when eligible
+and new learning exists. The Training recommender can use activated development
+card weights for legal strategy-equivalent choices. Its completion response
+still returns `publishedToLive: false`. The production-model publisher,
+production activation acknowledgement, holdout gate and rollback workflow are
+**not yet connected**. This branch must
 not be merged as though live automatic updates were working. The development
 worker never receives production account/game/coin data.
 
 See `training-learning/update-cadence.mjs`,
 `tests/training-update-cadence.test.mjs`, and
 `tests/training-learning-server.test.mjs` for the current verified boundary.
+
+## Authenticated release snapshot (development only)
+
+Open `https://gostop-dev.vercel.app/training-model-status.html` while signed
+into the authorized development Training account. **Check model status** reads
+server activation metadata; **Download weight snapshot** exports the four
+activated weight arrays and counts, without account IDs, game IDs, feedback,
+or tokens. It never changes gameplay, model weights, or training history.
+
+Run `node scripts/verify-training-release-snapshot.mjs <snapshot.json>`
+to check shape, ranges, version, SHA-256 integrity, and whether unactivated
+draft weights remain. A valid digest is not proof of deployment authorization
+or an evaluation/holdout pass. Do not commit actual model weights to Git,
+copy the development training database, or deploy this snapshot to production
+without a separate reviewed and authorized promotion flow and rollback.

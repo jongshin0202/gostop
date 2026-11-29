@@ -3,6 +3,7 @@
  * All requests require a verified session on the isolated development authority.
  */
 import learner from './learner.js';
+import {prepareReleaseSnapshot,snapshotDigest} from './release-snapshot.mjs';
 import {recordCompletedTrainingGame,recordSuccessfulDevelopmentModelUpdate} from './update-cadence.mjs';
 import {SpecialDecisionRanker,legalSpecialActions} from './special-learner.mjs';
 import {GoStopDecisionRanker,GO_STOP_ACTIONS} from './go-stop-learner.mjs';
@@ -128,6 +129,17 @@ export class TrainingLearningStore{
       }:null;
       return json({ok:true,...state,model,specialModel,openingModel,goStopModel,
         activeCardModel,activeOpeningModel,activeGoStopModel});
+    }
+    if(request.method==='GET'&&path==='/release-snapshot'){
+      const summary=await this.ctx.storage.get('summary')||{};
+      const active={},draft={};
+      for(const [key,name] of [['card','Card'],['special','Special'],['opening','Opening'],['goStop','GoStop']]){
+        active[key]=await this.ctx.storage.get('active'+name+'Model');
+        draft[key]=await this.ctx.storage.get(key==='card'?'model':key+'Model');
+      }
+      const result=prepareReleaseSnapshot(summary,active,draft);
+      if(!result.ok)return fail(result.error,409);
+      return json({ok:true,snapshot:{...result.payload,sha256:await snapshotDigest(result.payload)}});
     }
     if(request.method==='GET'&&path==='/history')return json({ok:true,feedback:await this.ctx.storage.get('history')||[]});
     if(request.method==='GET'&&path==='/review'){
@@ -486,7 +498,7 @@ export default {
       if(!['GET','POST'].includes(method)||headers.some(h=>!['authorization','content-type'].includes(h)))return json({ok:false},403,responseHeaders);
       return new Response(null,{status:204,headers:responseHeaders});
     }
-    const supported=new Set(['/api/training/state','/api/training/history','/api/training/review','/api/training/feedback','/api/training/special-feedback','/api/training/go-stop-feedback','/api/training/opening-feedback','/api/training/complete','/api/training/finalize']);
+    const supported=new Set(['/api/training/state','/api/training/release-snapshot','/api/training/history','/api/training/review','/api/training/feedback','/api/training/special-feedback','/api/training/go-stop-feedback','/api/training/opening-feedback','/api/training/complete','/api/training/finalize']);
     if(!supported.has(url.pathname)||!['GET','POST'].includes(request.method))return json({ok:false,error:'NOT_FOUND'},404,responseHeaders);
     const account=await verifyIdentity(request,env,origin);
     if(!account)return json({ok:false,error:'AUTH_REQUIRED'},401,responseHeaders);
