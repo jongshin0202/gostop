@@ -130,16 +130,11 @@ const allScenes=[];
 chapterDefs.forEach((chapter,chapterIndex)=>chapter.scenes.forEach((scene,i)=>allScenes.push({...scene,chapterIndex,sceneIndex:i})));
 const quickIndices=[0,1,2,5,6,9,12,15,19];
 const quickScenes=quickIndices.map(i=>({...allScenes[i],duration:10}));
-let mode='full',playlist=allScenes,index=0,elapsed=0,playing=false,speed=1,captionOn=true,voiceOn=false,previousTime=performance.now();
+let mode='full',playlist=allScenes,index=0,elapsed=0,playing=false,speed=1,captionOn=true,previousTime=performance.now();
 const totalDuration=()=>playlist.reduce((sum,s)=>sum+s.duration,0);
 const totalSoFar=()=>playlist.slice(0,index).reduce((sum,s)=>sum+s.duration,0)+elapsed;
 const clock=s=>{const value=Math.max(0,Math.floor(s));return Math.floor(value/60)+':'+String(value%60).padStart(2,'0');};
 const findIndexByChapter=chapter=>playlist.findIndex(s=>s.chapterIndex===chapter);
-const speechStop=()=>{try{speechSynthesis.cancel();}catch(_){}};
-const say=()=>{
- speechStop();if(!voiceOn||!playing||!('speechSynthesis'in window)||typeof SpeechSynthesisUtterance==='undefined')return;
- try{const text=playlist[index]?.description||'';if(!text)return;const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=Math.min(1.35,Math.max(.85,speed));u.pitch=1;u.volume=.9;const choices=speechSynthesis.getVoices?.()||[];u.voice=choices.find(v=>/^en-US/i.test(v.lang)&&/Samantha|Ava|Jenny|Google US English|Microsoft/i.test(v.name))||choices.find(v=>/^en/i.test(v.lang))||null;speechSynthesis.speak(u);}catch(e){}
-};
 const chapterStarts=()=>{
  let seconds=0;return chapterDefs.map((ch,chapterIndex)=>{const start=seconds;for(const s of allScenes.filter(s=>s.chapterIndex===chapterIndex))seconds+=s.duration;return start;});
 };
@@ -180,11 +175,11 @@ const playButton=()=>{
 };
 const setPlaying=on=>{
  playing=!!on;previousTime=performance.now();playButton();
- if(playing)say();else speechStop();
+ 
 };
 const setScene=(next,{stayPaused=false}={})=>{
  const limited=Math.max(0,Math.min(playlist.length-1,next));
- index=limited;elapsed=0;draw();if(!stayPaused&&playing)say();else speechStop();
+ index=limited;elapsed=0;draw();
 };
 const skipScene=dir=>{
  const next=index+dir;
@@ -199,7 +194,7 @@ const jumpChapter=i=>{
 };
 const seekTo=seconds=>{
  const total=totalDuration();let rem=Math.min(Math.max(0,seconds),total);
- for(let i=0;i<playlist.length;i++){if(rem<playlist[i].duration||i===playlist.length-1){index=i;elapsed=Math.min(rem,playlist[i].duration);draw();if(playing)say();return;}rem-=playlist[i].duration;}
+ for(let i=0;i<playlist.length;i++){if(rem<playlist[i].duration||i===playlist.length-1){index=i;elapsed=Math.min(rem,playlist[i].duration);draw();return;}rem-=playlist[i].duration;}
 };
 const toggleMode=name=>{
  mode=name;playlist=name==='quick'?quickScenes:allScenes;index=0;elapsed=0;
@@ -211,13 +206,8 @@ $('filmPlay').addEventListener('click',()=>{if(!playing&&index===playlist.length
 $('filmPrev').addEventListener('click',()=>skipScene(-1));
 $('filmNext').addEventListener('click',()=>skipScene(1));
 $('filmProgress').addEventListener('input',e=>seekTo(Number(e.target.value)/1000*totalDuration()));
-$('filmSpeed').addEventListener('change',e=>{speed=Number(e.target.value)||1;if(playing)say();});
+$('filmSpeed').addEventListener('change',e=>{speed=Number(e.target.value)||1;});
 $('filmCaptions').addEventListener('click',()=>{captionOn=!captionOn;$('filmCaptions').textContent=captionOn?'CC On':'CC Off';$('filmCaptions').setAttribute('aria-pressed',String(captionOn));$('filmCaption').hidden=!captionOn;});
-$('filmNarration').addEventListener('click',()=>{
- if(!('speechSynthesis'in window)){toast('Read-aloud narration is not available in this browser. Captions and transcript remain available.');return;}
- voiceOn=!voiceOn;$('filmNarration').textContent=voiceOn?'Voice On':'Voice Off';$('filmNarration').setAttribute('aria-pressed',String(voiceOn));
- if(voiceOn&&playing)say();else speechStop();
-});
 $('fullTourBtn').addEventListener('click',()=>toggleMode('full'));
 $('quickTourBtn').addEventListener('click',()=>toggleMode('quick'));
 document.querySelectorAll('[data-chapter]').forEach(btn=>btn.addEventListener('click',()=>{
@@ -233,7 +223,7 @@ const tick=now=>{
   elapsed+=Math.max(0,dt)*speed;
   if(elapsed>=playlist[index].duration){
    if(index>=playlist.length-1){elapsed=playlist[index].duration;setPlaying(false);}
-   else {index++;elapsed=0;draw();say();}
+   else {index++;elapsed=0;draw();}
   }
   progress();
  }

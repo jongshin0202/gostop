@@ -95,6 +95,18 @@ html=html.replace('  '+feedbackScripts,'  '+feedbackScripts+'\n  <script src="de
 for(const name of ['learn-center.html','learn-center.css','learn-center.js'])
   await copyFile(join(root,'dev-site/'+name),join(output,name));
 await copyFile(join(root,'dev-site/learn-center-launcher.js'),join(output,'learn-center-launcher.js'));
+// The two verified, silent, original-game walkthroughs are dev-only static media.
+// No protected game, player data, or production asset is modified.
+await mkdir(join(output,'media/tutorial'),{recursive:true});
+for(const basename of [
+  'GoStop_Live_Full_Game_Visuals_Silent',
+  'GoStop_Live_Quick_Start_Game_Visuals_Silent'
+]){
+  for(const ext of ['mp4','vtt'])
+    await copyFile(join(root,'dev-site/media/tutorial',basename+'.'+ext),join(output,'media/tutorial',basename+'.'+ext));
+  await copyFile(join(root,'dev-site/media/tutorial',basename+'_Transcript.md'),join(output,'media/tutorial',basename+'_Transcript.md'));
+}
+
 if(!html.includes('</body>'))throw new Error('Missing development HTML body close for learning center launcher');
 html=html.replace('</body>','  <script src="learn-center-launcher.js?v=20261129-1"></script>\n</body>');
 await writeFile(htmlPath,html);
