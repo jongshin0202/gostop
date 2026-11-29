@@ -6,6 +6,9 @@ on:
       - develop
     paths:
       - server/**
+      - dev-site/build-dev-lobby-guard.mjs
+      - dev-site/instrument-dev-lobby-availability.mjs
+      - tests/dev-online-authority-timeout.test.mjs
       - wrangler.dev.toml
       - scripts/smoke-dev-worker.mjs
       - scripts/smoke-dev-friendly-room.mjs
@@ -36,13 +39,18 @@ jobs:
         run: npm install
       - name: Verify regression suite
         run: npm test
+      - name: Build and validate guarded DEVELOPMENT lobby
+        run: |
+          node dev-site/build-dev-lobby-guard.mjs
+          node --check dev-site/worker-dist/server/lobby-development.mjs
+          node --test tests/dev-online-authority-timeout.test.mjs
       - name: Deploy development Worker (separate Durable Object namespaces)
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: '4.131.2'
-          command: deploy --config wrangler.dev.toml
+          command: deploy --config wrangler.dev.guarded.toml
       - name: Verify development leaderboards and browser CORS
         run: node scripts/smoke-dev-worker.mjs
       - name: Verify real DEV Friendly room creation, invitation join, and preserved guest seat
