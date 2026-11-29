@@ -36,6 +36,8 @@ const devI18nPath=join(output,'i18n.js');
 await writeFile(devI18nPath,instrumentDevOpponentEndedCopy(await readFile(devI18nPath,'utf8')));
 // Removable, development-only Training feedback; not included in public game builds.
 await copyFile(join(root,'training-learning/cloud-client.js'),join(output,'training-learning-cloud.js'));
+await copyFile(join(root,'dev-site/training-model-status.html'),join(output,'training-model-status.html'));
+await copyFile(join(root,'dev-site/training-model-status.js'),join(output,'training-model-status.js'));
 await copyFile(join(root,'dev-site/training-card-labels.js'),join(output,'dev-training-card-labels.js'));
 await copyFile(join(root,'training-learning/feedback-ui.js'),join(output,'training-learning-feedback.js'));
 await copyFile(join(root,'dev-site/training-model-progress.js'),join(output,'dev-training-model-progress.js'));
