@@ -49,7 +49,11 @@ export function instrumentDevLobbyAvailability(source){
  '      return Promise.resolve().then(()=>this.handle(client,data)).finally(()=>this.syncAllClientAttachments());',
  '    }',
  '    const previous=client.messageQueue||Promise.resolve();',
- '    const next=previous.catch(()=>{}).then(()=>this.handle(client,data)).finally(()=>this.syncAllClientAttachments());',
+ '    const queuedSeq=client.devAutoMatchSeq||0;',
+ '    const next=previous.catch(()=>{}).then(()=>{',
+ "      if((type==='autoMatchStart'||type==='autoMatchAccept')&&(client.devAutoMatchSeq||0)!==queuedSeq)return;",
+ '      return this.handle(client,data);',
+ '    }).finally(()=>this.syncAllClientAttachments());',
  '    client.messageQueue=next;return next;',
  '  }'
  ].join('\n');
