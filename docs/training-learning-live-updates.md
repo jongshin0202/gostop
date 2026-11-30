@@ -96,3 +96,30 @@ The release integrator must still connect the reviewed immutable bundle to
 the separate production Training advice layer, run holdout/regression tests
 and live-device acceptance, and obtain explicit production authorization.
 Do not treat package creation as model activation or release approval.
+
+## Fixed version 5 shadow-model rehearsal (development only)
+
+An independently verified, privately staged release snapshot can be checked
+without publishing model weights or changing any gameplay:
+
+```sh
+node scripts/rehearse-training-model-release.mjs /private/staging/model.json /private/staging/model.manifest.json /private/staging/rehearsal-report.json
+```
+
+The `training-learning/release-candidate-runtime.mjs` module validates the
+full release manifest and source model SHA-256, freezes its weight arrays and
+uses the existing legal-move evaluator for card tie-breaks only. Its
+**offline shadow** setting cannot activate production models. A conservative
+rehearsal policy uses model-family minimum example counts (card 10, opening 20,
+GO/STOP 20, special 10). These are release safety gates, **not a measured
+accuracy threshold**; undertrained GO/STOP and special models do not override
+the established rule-based recommendations. Opening inference is limited to
+externally verified, eligible strategies, and GO/STOP must always honor public
+state risk decisions.
+
+A rehearsal report confirms deterministic guardrails; it does not establish
+clinical/statistical confidence, learned recommendation accuracy, or a
+complete production integration. Real labeled holdout and physical device
+checks remain required before separately approved production release. Do
+**not** commit real model weights into this repository or put the output
+report in a public directory.
