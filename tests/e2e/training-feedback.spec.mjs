@@ -390,14 +390,11 @@ test('following the special recommendation never prompts',async({page})=>{
  await page.waitForTimeout(350);
  await expect(page.locator('#trainingFeedbackDialog')).not.toBeVisible();
 });
-test('guest can see Shake/Bomb comparison without persisting unapproved feedback',async({page})=>{
+test('guest sees normal Shake/Bomb game choices but never expert feedback dialogs',async({page})=>{
  const server=await setup(page,null);
  await showSpecialChoice(page,{kind:'shake',bombReady:true});
  await page.locator('#shakeBtn').click();
- const dlg=page.locator('#trainingFeedbackDialog');
- await expect(dlg).toBeVisible();
- await expect(dlg.getByRole('status')).toContainText('No feedback will be saved');
- await dlg.getByRole('button',{name:'OK'}).click();
+ await expect(page.locator('#trainingFeedbackDialog')).not.toBeVisible();
  expect(server.items).toHaveLength(0);
 });
 test('special decision observer does not operate outside Training Mode',async({page})=>{
