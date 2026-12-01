@@ -189,8 +189,20 @@ function publicGoStopRisk({deck=[],floorIds=[],ownHandIds=[],ownCapturedIds=[],
 // Complete next-turn play/draw candidate enumeration (rather than only
 // captures that are already paired on the floor). Godori, stripe sets,
 // jjok, ttadak, stack, sweep and Bomb are scored against the full set.
-function decideEnumerated(risk,{goCount=0,opponentScore=0,playerScore=0}={}){
+// A zero-card floor prevents the usual capture routes. A single JJOK or
+// other special hand/draw combination remains possible, so use the estimated
+// risk, not a blanket assertion that scoring is impossible.
+function emptyFloorLowThreatGo(risk,{opponentScore=0,playerScore=0,goCount=0,
+ floorCount=null,remainingDeck=0,remainingHand=0}={}){
+ return !!risk&&floorCount===0&&opponentScore<=2&&playerScore>=7&&
+  goCount<=1&&remainingHand>=1&&remainingDeck>=2&&
+  Number.isFinite(risk.opponentWinChance)&&risk.opponentWinChance<.20;
+}
+function decideEnumerated(risk,{goCount=0,opponentScore=0,playerScore=0,
+ floorCount=null,remainingDeck=0,remainingHand=0}={}){
  if(!risk)return null;
+ if(emptyFloorLowThreatGo(risk,{goCount,opponentScore,playerScore,
+   floorCount,remainingDeck,remainingHand}))return 'go';
  if(risk.opponentCanFinish){
   // GO hands the computer the next turn before our own projected capture.
   // When it is already at six or more, do not risk banked points against a
@@ -223,6 +235,24 @@ function enumeratedReason(risk,decision,opponentCapturedIds,deck){
  return 'GO. The highest modeled computer score on its next turn is '+risk.opponentCeiling+
   ' (below 7), and your cards give you a possible extra scoring point. Hidden cards can change this estimate.';
 }
+const emptyFloorCopy={
+ en:(opp)=>'GO. The table is empty and the computer has '+opp+
+  ' points. An immediate win would require an uncommon special play-and-draw combination; another turn gives you a chance to improve your score.',
+ ko:(opp)=>'고를 추천합니다. 바닥에 패가 없고 상대는 '+opp+
+  '점입니다. 상대가 바로 이기려면 드문 특수 패 조합이 필요합니다. 한 차례 더 점수를 늘릴 기회가 있습니다.',
+ es:(opp)=>'GO. La mesa está vacía y el rival tiene '+opp+
+  ' puntos. Ganar de inmediato requeriría una combinación especial poco habitual de jugada y robo.',
+ fr:(opp)=>'GO. La table est vide et le rival a '+opp+
+  ' points. Une victoire immédiate nécessiterait une combinaison spéciale peu probable de jeu et de pioche.',
+ de:(opp)=>'GO. Der Tisch ist leer und der Gegner hat '+opp+
+  ' Punkte. Ein sofortiger Sieg bräuchte eine seltene Spezialkombination aus Spiel und Ziehen.',
+ ja:(opp)=>'ゴー。場札はなく、相手は'+opp+
+  '点です。すぐに勝つには珍しい特殊な出し札と山札の組み合わせが必要です。',
+ zh:(opp)=>'继续。桌面没有牌，对手只有'+opp+
+  '分。立即取胜需要少见的特殊出牌与摸牌组合。'
+};
+const emptyFloorLowThreatReason=(locale,score)=>
+ (emptyFloorCopy[locale]||emptyFloorCopy.en)(score);
 const nearWinBankCopy={
  en:(opp,mine)=>'STOP. The computer has '+opp+' points and can reach 7 on its next turn. Secure your '+mine+' points.',
  ko:(opp,mine)=>'스톱. 상대가 '+opp+'점으로 다음 차례에 7점에 도달할 수 있습니다. 현재 '+mine+'점을 확보하세요.',
@@ -284,7 +314,7 @@ const modelChoice=(model,context)=>{
  const delta=score('go')-score('stop');
  return Math.abs(delta)>=.45?(delta>0?'go':'stop'):null;
 };
-const api=Object.freeze({evaluate,modelChoice,matches,opponentNextTurnCeiling,publicGoStopRisk,riskDecision,probabilityNoMatch,decideEnumerated,enumeratedReason,nearWinBankReason,firstPoopEarlyGo});
+const api=Object.freeze({evaluate,modelChoice,matches,opponentNextTurnCeiling,publicGoStopRisk,riskDecision,probabilityNoMatch,decideEnumerated,enumeratedReason,nearWinBankReason,emptyFloorLowThreatGo,emptyFloorLowThreatReason,firstPoopEarlyGo});
 root.GoStopDevGoStopLogic=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 if(!/^(?:gostop-dev(?:-[a-z0-9-]+)?\.vercel\.app|localhost|127\.0\.0\.1)$/.test(root.location?.hostname||''))return;
@@ -324,6 +354,8 @@ function adjust(){
  const context={hand:ids('#playerHand .hand-card[data-card-id]'),
   floor:ids('#floor .floor-card[data-card-id]'),opponentScore:score('aiScore'),
   playerScore:score('playerScore'),goCount:score('goCount')??0,
+  remainingDeck:Number(String($('deckCount')?.textContent||
+    $('deckCountTop')?.textContent||'').match(/\d+/)?.[0]||0),
   nativeDecision:original,nativeReason:$('trainingCoachText')?.textContent||''};
  if(!Number.isInteger(context.opponentScore)||!Number.isInteger(context.playerScore))return;
  const checked=evaluate(context);
@@ -363,7 +395,8 @@ function adjust(){
  });
  const fromEnumerated=decideEnumerated(enumerated,{
   goCount:context.goCount,opponentScore:context.opponentScore,
-  playerScore:context.playerScore
+  playerScore:context.playerScore,floorCount:context.floor.length,
+  remainingDeck:context.remainingDeck,remainingHand:context.hand.length
  });
  const fromRisk=fromEnumerated||(!checked.urgentThreat?
   riskDecision(evidence,{goCount:context.goCount,opponentScore:context.opponentScore}):null);
@@ -385,8 +418,14 @@ function adjust(){
  }else if(coachText&&fromEnumerated&&enumerated){
   const imminentBank=fromEnumerated==='stop'&&enumerated.opponentCanFinish&&
    context.opponentScore>=6&&context.playerScore>=7;
+  const emptySafe=fromEnumerated==='go'&&emptyFloorLowThreatGo(enumerated,{
+   goCount:context.goCount,opponentScore:context.opponentScore,
+   playerScore:context.playerScore,floorCount:context.floor.length,
+   remainingDeck:context.remainingDeck,remainingHand:context.hand.length
+  });
   const explanation=imminentBank?
    nearWinBankReason(locale,context.opponentScore,context.playerScore):
+   emptySafe?emptyFloorLowThreatReason(locale,context.opponentScore):
    enumeratedReason(enumerated,fromEnumerated,snapshot.opponentCapturedIds,engine.masterDeck);
   if(coachText.textContent!==explanation)coachText.textContent=explanation;
  }else if(coachText&&fromRisk&&evidence){
