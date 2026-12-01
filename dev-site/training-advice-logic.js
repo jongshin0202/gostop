@@ -99,12 +99,12 @@ function onlyCaptureOption(visible={}){
 }
 const onlyCaptureCopy={
  en:(h,f)=>'Play '+h+' onto '+f+'. This is the only available capture.',
- ko:(h,f,b,a)=>h+'을 '+f+'에 내세요. 띠가 '+b+'장에서 '+a+'장으로 늘어나 1점을 얻습니다.',
- es:(h,f,b,a)=>'Juega '+h+' sobre '+f+'. Pasas de '+b+' a '+a+' cintas y ganas 1 punto.',
- fr:(h,f,b,a)=>'Jouez '+h+' sur '+f+'. Vous passez de '+b+' à '+a+' rubans et gagnez 1 point.',
- de:(h,f,b,a)=>'Spiele '+h+' auf '+f+'. Du kommst von '+b+' auf '+a+' Bänder und erhältst 1 Punkt.',
- ja:(h,f,b,a)=>h+'を'+f+'に出しましょう。短冊が'+b+'枚から'+a+'枚になり、1点獲得します。',
- zh:(h,f,b,a)=>'将'+h+'打到'+f+'上。短册从'+b+'张增加到'+a+'张，获得1分。'
+ ko:(h,f)=>h+'을 '+f+'에 내세요. 지금 먹을 수 있는 유일한 선택입니다.',
+ es:(h,f)=>'Juega '+h+' sobre '+f+'. Es la única captura disponible.',
+ fr:(h,f)=>'Jouez '+h+' sur '+f+'. C’est la seule prise possible.',
+ de:(h,f)=>'Spiele '+h+' auf '+f+'. Das ist der einzige mögliche Fangzug.',
+ ja:(h,f)=>h+'を'+f+'に出しましょう。今取れる唯一の組み合わせです。',
+ zh:(h,f)=>'打出'+h+'匹配'+f+'。这是目前唯一能收牌的组合。'
 };
 function onlyCaptureText(handId,floorId,locale='en',handLabel=handId,floorLabel=floorId){
  if(!handId||!floorId)return null;
@@ -435,12 +435,12 @@ function captureComparisonCopy(firstName,otherName,result,locale='en'){
 // capture advantage. This is advice text only; engine scoring remains frozen.
 const STRIPE_POINT_COPY=Object.freeze({
  en:(h,f,b,a)=>'Play '+h+' onto '+f+'. This increases your Stripes from '+b+' to '+a+' and earns 1 point.',
- ko:(h,f)=>h+'을 '+f+'에 내세요. 띠가 5장이 되어 1점을 얻습니다.',
- es:(h,f)=>'Juega '+h+' sobre '+f+'. Así llegas a 5 cintas y ganas 1 punto.',
- fr:(h,f)=>'Jouez '+h+' sur '+f+'. Vous aurez 5 rubans et gagnerez 1 point.',
- de:(h,f)=>'Spiele '+h+' auf '+f+'. Damit hast du 5 Bänder und erhältst 1 Punkt.',
- ja:(h,f)=>h+'を'+f+'に出しましょう。短冊が5枚になり、1点獲得します。',
- zh:(h,f)=>'将'+h+'打到'+f+'上。短册达到5张，获得1分。'
+ ko:(h,f,b,a)=>h+'을 '+f+'에 내세요. 띠가 '+b+'장에서 '+a+'장으로 늘어나 1점을 얻습니다.',
+ es:(h,f,b,a)=>'Juega '+h+' sobre '+f+'. Pasas de '+b+' a '+a+' cintas y ganas 1 punto.',
+ fr:(h,f,b,a)=>'Jouez '+h+' sur '+f+'. Vous passez de '+b+' à '+a+' rubans et gagnez 1 point.',
+ de:(h,f,b,a)=>'Spiele '+h+' auf '+f+'. Du kommst von '+b+' auf '+a+' Bänder und erhältst 1 Punkt.',
+ ja:(h,f,b,a)=>h+'を'+f+'に出しましょう。短冊が'+b+'枚から'+a+'枚になり、1点獲得します。',
+ zh:(h,f,b,a)=>'将'+h+'打到'+f+'上。短册从'+b+'张增加到'+a+'张，获得1分。'
 });
 function immediateStripePointReason(handId,floorId,visible={},deck=[],scorePlayer=null,
  locale='en',handLabel='',floorLabel=''){
