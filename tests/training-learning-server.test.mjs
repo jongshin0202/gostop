@@ -14,24 +14,39 @@ const feedback=(gameId='dev-training-1')=>({
  played:{hand:'m6-4',target:'m6-2'},legalMoves:moves
 });
 function fixture(){
- const store=new Map();
- const storage={
-  get:async k=>structuredClone(store.get(k)),
-  put:async(k,v)=>{store.set(k,structuredClone(v));},
-  delete:async k=>store.delete(k)
+ // The expert's existing account store and the shared *public read-only*
+ // active-model store are independent Durable Objects. No account's draft
+ // examples, history or review content may cross this boundary.
+ const allStores=new Map(),durables=new Map();
+ const getStore=id=>{
+  if(!allStores.has(id))allStores.set(id,new Map());
+  return allStores.get(id);
  };
- const durable=new TrainingLearningStore({storage},{});
+ const getDurable=id=>{
+  if(!durables.has(id)){
+   const store=getStore(id);
+   const storage={
+    get:async k=>structuredClone(store.get(k)),
+    put:async(k,v)=>{store.set(k,structuredClone(v));},
+    delete:async k=>store.delete(k)
+   };
+   durables.set(id,new TrainingLearningStore({storage},{}));
+  }
+  return durables.get(id);
+ };
+ const store=getStore('dev-account-id-123');
  let email='jwshin1@gmail.com';
  const env={DEV_AUTH_URL:'https://gostop-authority-dev.jwshin1.workers.dev/api/me',
    DEV_AUTH:{fetch:async()=>new Response(JSON.stringify({ok:true,account:{id:'dev-account-id-123',email}}),{status:200,headers:{'content-type':'application/json'}})},
-   TRAINING_DATA:{idFromName:name=>name,get:id=>({fetch:request=>durable.fetch(request)})}
+   TRAINING_DATA:{idFromName:name=>name,get:id=>({fetch:request=>getDurable(id).fetch(request)})}
  };
  const request=(path,{method='GET',body,origin=ORIGIN,authorization=AUTH}={})=>{
   const headers={origin,authorization};
   if(body)headers['content-type']='application/json';
   return worker.fetch(new Request('https://learning.dev'+path,{method,headers,...(body?{body:JSON.stringify(body)}:{})}),env);
  };
- return {store,request,setEmail:v=>{email=v;},restore:()=>{}};
+ return {store,publicStore:getStore('gostop-dev-readonly-active-model-v1'),
+  request,setEmail:v=>{email=v;},restore:()=>{}};
 }
 test('learning Worker rejects production origins and unauthenticated requests',async()=>{
  const t=fixture();try{
@@ -40,7 +55,14 @@ test('learning Worker rejects production origins and unauthenticated requests',a
   assert.equal(denied.status,401);
   assert.equal(denied.headers.get('x-gostop-training-cadence'),'10-5');
   t.setEmail('other@example.com');
-  assert.equal((await t.request('/api/training/state')).status,401);
+  const publicState=await(await t.request('/api/training/state')).json();
+  assert.equal(publicState.ok,true);
+  assert.equal(publicState.readOnly,true);
+  assert.equal(publicState.activeCardModel,null);
+  assert.equal(publicState.model,undefined);
+  assert.equal((await t.request('/api/training/history')).status,403);
+  assert.equal((await t.request('/api/training/feedback',{method:'POST',
+   body:feedback('other-account-blocked')})).status,403);
  }finally{t.restore();}
 });
 test('learning server publishes only versioned activated weights, never draft weights',async()=>{
@@ -679,5 +701,83 @@ test('GO STOP after playing last hand card is retained in final review and train
   }})).json();
   assert.equal(finished.ok,true);
   assert.equal(finished.goStopModelExamples,1);
+ }finally{t.restore();}
+});
+
+test('GoStopper owner can train, other accounts and guests only READ activated weights',async()=>{
+ const t=fixture();try{
+  // Drafts, reviews, history and account IDs remain strictly private.
+  const draft=Array(16).fill(0);draft[2]=3.1;
+  const active=Array(16).fill(0);active[9]=1.25;
+  t.store.set('model',{weights:draft,examples:25,games:['private-example']});
+  t.store.set('activeCardModel',{weights:active,examples:8,games:['private-game']});
+  t.store.set('summary',{developmentModelVersion:6,feedbackCount:22,
+   lastDevelopmentModelExamples:8,completedGames:60});
+  // Authenticated owner read bootstraps a separate public active snapshot.
+  const owner=await(await t.request('/api/training/state')).json();
+  assert.equal(owner.model.examples,25);
+  assert.equal(owner.activeCardModel.version,6);
+  const registry=t.publicStore.get('activePublicSnapshot');
+  assert.equal(registry.developmentModelVersion,6);
+  assert.equal(registry.model,undefined);
+  assert.equal(registry.feedbackCount,undefined);
+  assert.equal(registry.activeCardModel.games,undefined);
+
+  t.setEmail('other@example.com');
+  const other=await(await t.request('/api/training/state')).json();
+  assert.equal(other.readOnly,true);
+  assert.equal(other.developmentModelVersion,6);
+  assert.deepEqual(other.activeCardModel,{version:6,examples:8,weights:active});
+  for(const privateKey of ['model','specialModel','openingModel','goStopModel',
+    'history','feedback','accountId','promotionCandidate','pendingLiveUpdate'])
+   assert.equal(Object.hasOwn(other,privateKey),false,privateKey);
+  for(const path of ['/api/training/history','/api/training/release-snapshot',
+    '/api/training/review?gameId=dev-training-1'])
+   assert.equal((await t.request(path)).status,403,path);
+  for(const path of ['/api/training/feedback','/api/training/complete',
+    '/api/training/finalize','/api/training/opening-feedback',
+    '/api/training/special-feedback','/api/training/go-stop-feedback'])
+   assert.equal((await t.request(path,{method:'POST',
+    body:{gameId:'other-account-1'}})).status,403,path);
+  assert.equal(t.store.get('summary').completedGames,60);
+  assert.equal(t.store.get('model').examples,25);
+
+  const guest=await(await t.request('/api/training/public-model',
+    {authorization:''})).json();
+  assert.deepEqual(guest,other);
+  assert.equal((await t.request('/api/training/state',
+    {authorization:''})).status,401);
+  assert.equal((await t.request('/api/training/public-model',
+    {method:'POST',body:{snapshot:owner},authorization:''})).status,405);
+  assert.equal(t.publicStore.get('activePublicSnapshot').activeCardModel.examples,8);
+
+  // Newly trained DRAFT weights do not leak to regular users.
+  t.store.set('model',{weights: Array(16).fill(7),examples:33,games:[]});
+  t.setEmail('jwshin1@gmail.com');
+  await t.request('/api/training/state');
+  t.setEmail('other@example.com');
+  const unchanged=await(await t.request('/api/training/state')).json();
+  assert.deepEqual(unchanged.activeCardModel.weights,active);
+ }finally{t.restore();}
+});
+test('a public active snapshot cannot be overwritten with draft or invalid weights',async()=>{
+ const t=fixture();try{
+  const initial=await(await t.request('/api/training/public-model',{authorization:''})).json();
+  assert.equal(initial.readOnly,true);
+  assert.equal(initial.activeCardModel,null);
+  assert.equal(initial.developmentModelVersion,0);
+  const registry=t.publicStore;
+  assert.equal(registry.size,0);
+  t.store.set('summary',{developmentModelVersion:7});
+  t.store.set('activeCardModel',{weights:Array(16).fill(Infinity),examples:9});
+  await t.request('/api/training/state');
+  assert.equal(registry.size,0,'invalid weights never get published');
+  t.store.set('activeCardModel',{weights:Array(16).fill(0.1),examples:9});
+  await t.request('/api/training/state');
+  assert.equal(registry.get('activePublicSnapshot').developmentModelVersion,7);
+  t.store.set('summary',{developmentModelVersion:6});
+  await t.request('/api/training/state');
+  assert.equal(registry.get('activePublicSnapshot').developmentModelVersion,7,
+   'a stale owner state cannot roll back public weights');
  }finally{t.restore();}
 });
