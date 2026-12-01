@@ -51,6 +51,37 @@ test('GO STOP ranker learns only confirmed choices at completed-game Finish and 
  assert.equal(restored.rank(context).action,'go');
 });
 
+test('11-6 late-game risk: STOP banks points even when estimated own scoring chance looks larger',()=>{
+ const risk={
+  opponentCanFinish:true,opponentCeiling:13,opponentWinChance:.12,
+  ownCanScore:true,ownProtectedScoring:true,ownScoreChance:.99
+ };
+ assert.equal(advice.decideEnumerated(risk,{
+  opponentScore:6,playerScore:11,goCount:0
+ }),'stop','computer acts before the hypothetical next capture');
+ const explanation=advice.nearWinBankReason('en',6,11);
+ assert.match(explanation,/^STOP\\. The computer has 6 points/);
+ assert.match(explanation,/reach 7 on its next turn/);
+ assert.match(explanation,/Secure your 11 points/);
+ for(const locale of ['en','ko','es','fr','de','ja','zh']){
+  const translation=advice.nearWinBankReason(locale,6,11);
+  assert.ok(translation.includes('6')&&translation.includes('11'),locale);
+ }
+});
+test('late-game safeguard does not force STOP when the opponent cannot finish',()=>{
+ const risk={opponentCanFinish:false,opponentCeiling:6,opponentWinChance:0,
+  ownCanScore:true,ownScoreChance:.60,ownProtectedScoring:false};
+ assert.equal(advice.decideEnumerated(risk,{
+  opponentScore:6,playerScore:11,goCount:0
+ }),'go');
+ // Preserve the existing risk-based GO exception against lower-scoring opponents.
+ const nonUrgent={...risk,opponentCanFinish:true,opponentCeiling:7,
+  ownProtectedScoring:true,ownScoreChance:.99,opponentWinChance:.02};
+ assert.equal(advice.decideEnumerated(nonUrgent,{
+  opponentScore:5,playerScore:11,goCount:0
+ }),'go');
+});
+
 test('an already played final card can still trigger a GO/STOP expert comparison',()=>{
  const c={playerScore:8,opponentScore:1,remainingCards:0,goCount:0,hasMatch:false};
  assert.equal(goStopFeatures(c,'go').length,16);
