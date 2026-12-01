@@ -17,7 +17,7 @@ const safeTwo=globalThis.GoStopDevTrainingSafeTwoTable;
 const modelInference=globalThis.GoStopDevTrainingModelInference;
 if(!panel||!title||!text||!hand||!floor)return;
 const SCOPE='dev-training-recommendation-lock';
-let trainingActive=false,lock=null,suppressed=false,blankDismissedAt=null;
+let trainingActive=false,lock=null,suppressed=false,blankDismissedAt=null,bombTransition=null;
 const BLANK_TITLES=Object.freeze({
  en:'RECOMMENDED MOVE',ko:'추천 수',es:'JUGADA RECOMENDADA',fr:'COUP CONSEILLÉ',
  de:'EMPFOHLENER ZUG',ja:'おすすめの一手',zh:'推荐出牌'
@@ -40,6 +40,7 @@ function restoreBombHalos(){
  for(const el of mutedBombHalos.keys())restoreBombHalo(el);
 }
 function syncBombHalos(recommendedHand){
+ if(lock?.bombPriority){restoreBombHalos();return;}
  for(const [el] of mutedBombHalos){
   if(el===recommendedHand||!el.isConnected||!el.classList.contains('armed-bomb-card'))
    restoreBombHalo(el);
@@ -150,6 +151,24 @@ function shakenOverride(currentHandId,currentFloorId){
  return {...choice,text:(shakenCopy[lang]||shakenCopy.en)(name)};
 }
 
+
+function bombReadyOverride(currentHandId){
+ const logic=globalThis.GoStopDevTrainingAdviceLogic;
+ const deck=globalThis.GoStopEngine?.masterDeck||[];
+ const ready=logic?.trainingBombReadyGroups?.({
+  hand:cardIds('#playerHand .hand-card[data-card-id]'),
+  floor:cardIds('#floor .floor-card[data-card-id]')
+ },deck)||[];
+ if(!ready.length)return null;
+ const group=ready.find(item=>item.handIds.includes(currentHandId))||ready[0];
+ if(!group||!group.handIds.every(id=>hand.querySelector('.hand-card[data-card-id="'+id+'"]'))||
+   !floor.querySelector('.floor-card[data-card-id="'+group.floorId+'"]'))return null;
+ const lang=document.documentElement.lang||'en';
+ const explanation=logic.trainingBombReadyReason(group.month,lang);
+ if(!explanation)return null;
+ return {handId:group.handIds.includes(currentHandId)?currentHandId:group.handIds[0],
+  floorId:group.floorId,bombIds:group.handIds,bombPriority:true,text:explanation};
+}
 function bombBlankOverride(currentFloorId,originalTitle){
  if(currentFloorId||!/^(Recommended Move|추천 수|Jugada recomendada|Coup conseillé|Empfohlener Zug|おすすめの一手|推荐出牌)$/i.test(originalTitle))return null;
  const available=[...hand.querySelectorAll('.blank-turn-card:not(:disabled)')];
@@ -190,7 +209,10 @@ function familyCaptureOverride(currentHandId,currentFloorId){
  const point=logic?.immediateStripePointReason?.(picked.handId,picked.floorId,visible,
   deck,globalThis.GoStopEngine?.scorePlayer,lang,
   cardLabel(picked.handId),cardLabel(picked.floorId));
- return {...picked,familyPriority:true,text:point||
+ const timing=logic?.familyPairTimingReason?.(picked.handId,picked.floorId,visible,
+  deck,globalThis.GoStopEngine?.scorePlayer,lang,
+  cardLabel(picked.handId),cardLabel(picked.floorId));
+ return {...picked,familyPriority:true,text:point||timing||
   (familyCopy[lang]||familyCopy.en)(cardLabel(picked.handId),cardLabel(picked.floorId))};
 }
 function safeTwoTableOverride(currentHandId,currentFloorId){
@@ -277,15 +299,13 @@ function saferDiscardOverride(currentHandId,currentFloorId){
  };
  const ranked=logic.safestDiscard(visible,deck,engine.scorePlayer);
  const best=ranked?.choice,original=logic.discardDanger?.(currentHandId,visible,deck,engine.scorePlayer);
- if(!best||!original||!original.evidence||best.cardId===currentHandId||
-   best.maximumGain>=original.maximumGain)return null;
- const lang=document.documentElement.lang||'en';
- const label=cardLabel;
- const copy=logic.riskyDiscardCopy(label(best.cardId),label(currentHandId),original,
-  lang,label(original.evidence.matchingId));
+ if(!best||!original)return null;
+ // Only change card selection when its actual opponent scoring risk is lower.
+ // A tie in risk is not grounds to replace the native strategy.
+ if(best.cardId!==currentHandId&&best.maximumGain>=original.maximumGain)return null;
+ const lang=document.documentElement.lang||'en',label=cardLabel;
+ const copy=logic.safestDiscardExplanation?.(visible,deck,engine.scorePlayer,lang,label);
  if(!copy)return null;
- // Only describe a recoverable discard when all four family cards are
- // visibly accounted for. Never infer a guarantee from hidden opponent cards.
  const secured=logic.lockedDiscardReason?.(best.cardId,visible,deck,lang,label(best.cardId));
  return {handId:best.cardId,floorId:null,riskOverride:true,
   text:secured?copy+' '+secured:copy};
