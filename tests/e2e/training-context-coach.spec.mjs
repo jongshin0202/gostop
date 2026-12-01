@@ -156,8 +156,11 @@ test('two potential captures do not falsely claim only option',async({page})=>{
    'Play Plum Red Stripe onto Plum Single. Choose the stronger set card.';
  });
  await page.waitForTimeout(120);
- await expect(page.locator('#trainingCoachText')).toHaveText(
-  'Play Plum Red Stripe onto Plum Single. Choose the stronger set card.');
+ const coach=page.locator('#trainingCoachText');
+ await expect(coach).toContainText('Play Plum Red Stripe onto Plum Single.');
+ await expect(coach).toContainText('You hold two Plum cards');
+ await expect(coach).toContainText('computer could take the table card first');
+ await expect(coach).not.toContainText('only available capture');
 });
 
 
