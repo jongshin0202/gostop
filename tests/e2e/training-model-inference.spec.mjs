@@ -128,3 +128,27 @@ test('leaving Training disables model and clears in-memory active weights',async
  expect(s.enabled).toBe(false);expect(s.version).toBe(null);
  expect((await page.evaluate(()=>globalThis.GoStopTrainingRecommendationDev.getStatus())).active).toBe(false);
 });
+
+for(const viewport of [{name:'PC',width:1440,height:900},{name:'Android',width:393,height:852}]){
+ test('inference-only player loads activated GO/STOP weights on '+viewport.name,async({page})=>{
+  await page.setViewportSize(viewport);
+  await page.goto('/',{waitUntil:'domcontentloaded'});
+  await page.setContent('<!doctype html><html lang="en"><body>'+
+   '<button id="trainingModeBtn">Training</button><dialog id="decisionDialog"></dialog></body></html>');
+  await page.evaluate(()=>{
+   globalThis.__inferenceCalls=0;
+   globalThis.GoStopTrainingCloud={
+    state:()=>{throw Error('Expert-only state endpoint is forbidden');},
+    inference:()=>{globalThis.__inferenceCalls++;return Promise.resolve({
+     ok:true,developmentModelVersion:5,
+     activeGoStopModel:{version:5,examples:9,weights:Array(16).fill(0)}
+    });}
+   };
+  });
+  await page.addScriptTag({path:'dev-site/training-go-stop-advice.js'});
+  await page.locator('#trainingModeBtn').click();
+  await expect.poll(()=>page.evaluate(()=>
+   globalThis.GoStopDevGoStopAdvice.getStatus().activeModelExamples)).toBe(9);
+  expect(await page.evaluate(()=>globalThis.__inferenceCalls)).toBe(1);
+ });
+}
