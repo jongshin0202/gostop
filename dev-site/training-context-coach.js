@@ -106,6 +106,12 @@ function updateCopy(){
  next=next.replace(/ {2,}/g,' ').trim();
  // A no-capture discard is not the same as choosing a floor target.
  const rec=globalThis.GoStopTrainingRecommendationDev?.getStatus?.()||{};
+ // Bomb is a three-card action, not an ordinary one-card capture or discard.
+ // Do not let the generic copy adapter rewrite its grouped recommendation.
+ if(rec.bombPriority&&rec.text){
+  if(text.textContent!==rec.text){lastAppliedCopy=rec.text;text.textContent=rec.text;}
+  return;
+ }
  const handId=rec.hand||hand.querySelector('.hand-card.matchable[data-card-id]')?.dataset.cardId;
  const current=deck.find(c=>c.id===handId);
  const v=visible(),floorMatch=!!current&&v.floor.some(id=>logic.monthOf(id)===current.month);
@@ -180,6 +186,17 @@ function updateCopy(){
    handId,possibleFloor,v,deck,globalThis.GoStopEngine?.scorePlayer,locale(),
    cardName(handId),cardName(possibleFloor));
   if(immediate)next=immediate;
+ }
+
+ // If two same-month cards are in hand and the only table match can be
+ // taken by the opponent's unknown fourth card, say why taking it NOW matters.
+ // Preserve genuine immediate scoring milestones and higher-priority overrides.
+ if(normalMove&&handId&&possibleFloor&&floorMatch&&
+   !rec.riskOverride&&!rec.bombBlankOverride&&!rec.familyPriority&&!rec.safeTwoPriority){
+  const timing=logic.familyPairTimingReason?.(
+   handId,possibleFloor,v,deck,globalThis.GoStopEngine?.scorePlayer,locale(),
+   cardName(handId),cardName(possibleFloor));
+  if(timing)next=timing;
  }
  next=globalThis.GoStopDevTrainingCardLabels?.sanitize?.(next)||next;
  if(next!==source){
