@@ -189,9 +189,15 @@ function publicGoStopRisk({deck=[],floorIds=[],ownHandIds=[],ownCapturedIds=[],
 // Complete next-turn play/draw candidate enumeration (rather than only
 // captures that are already paired on the floor). Godori, stripe sets,
 // jjok, ttadak, stack, sweep and Bomb are scored against the full set.
-function decideEnumerated(risk,{goCount=0}={}){
+function decideEnumerated(risk,{goCount=0,opponentScore=0,playerScore=0}={}){
  if(!risk)return null;
  if(risk.opponentCanFinish){
+  // GO hands the computer the next turn before our own projected capture.
+  // When it is already at six or more, do not risk banked points against a
+  // public-card winning route merely because our hypothetical scoring
+  // estimate is numerically higher. Those independent estimates do not
+  // model the opponent removing our intended table match first.
+  if(opponentScore>=6&&playerScore>=7)return 'stop';
   if(goCount<3&&risk.ownCanScore&&
      (risk.ownProtectedScoring||risk.ownScoreChance>.93)&&
      risk.ownScoreChance>.75&&risk.ownScoreChance>risk.opponentWinChance+.25)return 'go';
@@ -217,6 +223,17 @@ function enumeratedReason(risk,decision,opponentCapturedIds,deck){
  return 'GO. The highest modeled computer score on its next turn is '+risk.opponentCeiling+
   ' (below 7), and your cards give you a possible extra scoring point. Hidden cards can change this estimate.';
 }
+const nearWinBankCopy={
+ en:(opp,mine)=>'STOP. The computer has '+opp+' points and can reach 7 on its next turn. Secure your '+mine+' points.',
+ ko:(opp,mine)=>'스톱. 상대가 '+opp+'점으로 다음 차례에 7점에 도달할 수 있습니다. 현재 '+mine+'점을 확보하세요.',
+ es:(opp,mine)=>'STOP. El rival tiene '+opp+' puntos y puede llegar a 7 en su próximo turno. Asegura tus '+mine+' puntos.',
+ fr:(opp,mine)=>'STOP. L’adversaire a '+opp+' points et peut atteindre 7 au prochain tour. Assurez vos '+mine+' points.',
+ de:(opp,mine)=>'STOP. Der Gegner hat '+opp+' Punkte und kann im nächsten Zug 7 erreichen. Sichere deine '+mine+' Punkte.',
+ ja:(opp,mine)=>'ストップ。相手は'+opp+'点で、次の手番で7点に届く可能性があります。現在の'+mine+'点を確保しましょう。',
+ zh:(opp,mine)=>'停止。对手已有'+opp+'分，下一回合可能达到7分。先确保你的'+mine+'分。'
+};
+const nearWinBankReason=(locale,opponentScore,playerScore)=>
+ (nearWinBankCopy[locale]||nearWinBankCopy.en)(opponentScore,playerScore);
 const riskCopy={
  en:{
   safe:(ceiling)=>'GO. Based on visible table captures, the computer can reach at most '+ceiling+
@@ -267,7 +284,7 @@ const modelChoice=(model,context)=>{
  const delta=score('go')-score('stop');
  return Math.abs(delta)>=.45?(delta>0?'go':'stop'):null;
 };
-const api=Object.freeze({evaluate,modelChoice,matches,opponentNextTurnCeiling,publicGoStopRisk,riskDecision,probabilityNoMatch,decideEnumerated,enumeratedReason,firstPoopEarlyGo});
+const api=Object.freeze({evaluate,modelChoice,matches,opponentNextTurnCeiling,publicGoStopRisk,riskDecision,probabilityNoMatch,decideEnumerated,enumeratedReason,nearWinBankReason,firstPoopEarlyGo});
 root.GoStopDevGoStopLogic=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 if(!/^(?:gostop-dev(?:-[a-z0-9-]+)?\.vercel\.app|localhost|127\.0\.0\.1)$/.test(root.location?.hostname||''))return;
@@ -344,7 +361,10 @@ function adjust(){
   opponentCanFinish:enumerated?.opponentCanFinish===true||
    (Number.isFinite(evidence?.opponentCeiling)&&evidence.opponentCeiling>=7)
  });
- const fromEnumerated=decideEnumerated(enumerated,{goCount:context.goCount});
+ const fromEnumerated=decideEnumerated(enumerated,{
+  goCount:context.goCount,opponentScore:context.opponentScore,
+  playerScore:context.playerScore
+ });
  const fromRisk=fromEnumerated||(!checked.urgentThreat?
   riskDecision(evidence,{goCount:context.goCount,opponentScore:context.opponentScore}):null);
  const verifiedSafe=checked.hasMatch&&context.hand.length>0&&
@@ -363,7 +383,11 @@ function adjust(){
   const explanation=firstPoopCopy[locale]||firstPoopCopy.en;
   if(coachText.textContent!==explanation)coachText.textContent=explanation;
  }else if(coachText&&fromEnumerated&&enumerated){
-  const explanation=enumeratedReason(enumerated,fromEnumerated,snapshot.opponentCapturedIds,engine.masterDeck);
+  const imminentBank=fromEnumerated==='stop'&&enumerated.opponentCanFinish&&
+   context.opponentScore>=6&&context.playerScore>=7;
+  const explanation=imminentBank?
+   nearWinBankReason(locale,context.opponentScore,context.playerScore):
+   enumeratedReason(enumerated,fromEnumerated,snapshot.opponentCapturedIds,engine.masterDeck);
   if(coachText.textContent!==explanation)coachText.textContent=explanation;
  }else if(coachText&&fromRisk&&evidence){
   const why=result==='go'?(evidence.opponentCeiling<7?
