@@ -23,7 +23,7 @@ test('Rose first: Willow locked, Rose still at risk, nine Singles become ten',()
   'Willow Picture onto Willow Stripe',c,'en');
  assert.match(explanation,/Willow is locked in for you/);
  assert.match(explanation,/Take Rose first/);
- assert.doesNotMatch(explanation,/\blocked\b|\bunlocked\b/i);
+ assert.doesNotMatch(explanation,/\bunlocked\b/i);
  assert.doesNotMatch(explanation,/advances your score more than/);
 });
 test('missing fourth Willow card does not falsely claim it is locked in',()=>{
