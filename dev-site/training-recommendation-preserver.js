@@ -430,8 +430,13 @@ document.addEventListener('gostop-hand-activate',event=>{
  markBombTransition(event.detail?.cardId);
 },{capture:true});
 document.addEventListener('click',event=>{
+ // On phones the first tap selects/previews a card rather than playing it.
+ // Only desktop mouse/keyboard commits here; mobile flick/double-tap commits
+ // arrive through gostop-hand-activate above.
+ const coarse=globalThis.matchMedia?.('(pointer:coarse)')?.matches===true;
+ const touch=event.pointerType==='touch'||event.pointerType==='pen';
  const card=event.target?.closest?.('#playerHand .hand-card[data-card-id]');
- if(card&&!card.disabled)markBombTransition(card.dataset.cardId);
+ if(card&&!card.disabled&&!coarse&&!touch)markBombTransition(card.dataset.cardId);
 },{capture:true});
 document.addEventListener('gostop-hand-reset',()=>{
  bombTransition=null;reset();suppressed=false;
