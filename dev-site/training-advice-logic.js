@@ -482,7 +482,113 @@ function discardText(cardId,visible,deck,locale='en',name=''){
  if(sameHand.length>=2)return fn.paired(label);
  return fn.noMatch(label);
 }
-const api=Object.freeze({monthOf,securedDiscard,lockedDiscardReason,immediateStripePointReason,drawTargetScore,recommendDrawTarget,stripePotential,captureOptions,onlyCaptureOption,onlyCaptureText,discardDanger,safestDiscard,riskyDiscardCopy,captureComparison,captureComparisonCopy,discardText,recommendBombBlank,bombBlankText,bombOnlyText,T,options,cardsFor});
+
+const DEV_FAMILY_NAMES=Object.freeze(['Pine','Plum','Cherry','Vine','Iris','Rose','Bush',
+ 'Hill','Daisy','Star','Berry','Willow']);
+function trainingBombReadyGroups(visible={},deck=[]){
+ if(!Array.isArray(deck))return [];
+ const hand=unique(visible.hand),floor=unique(visible.floor),groups=[];
+ for(let month=1;month<=12;month++){
+  const handIds=hand.filter(id=>monthOf(id)===month);
+  const floorIds=floor.filter(id=>monthOf(id)===month);
+  if(handIds.length!==3||floorIds.length!==1)continue;
+  const family=deck.filter(c=>c.month===month);
+  if(family.length!==4||!family.every(c=>handIds.includes(c.id)||floorIds.includes(c.id)))continue;
+  groups.push(Object.freeze({month,handIds,floorId:floorIds[0]}));
+ }
+ return groups;
+}
+const BOMB_GROUP_COPY=Object.freeze({
+ en:f=>'BOMB! Play any of your three '+f+' cards to capture all four '+f+
+  ' cards now. Take one computer Single if available and gain two blank turns.',
+ ko:f=>'폭탄! 손에 있는 '+f+' 패 세 장 중 하나를 내고 같은 월 패 네 장을 모두 먹으세요. 상대의 피 한 장을 가져올 수 있고 빈 차례 두 번을 얻습니다.',
+ es:f=>'¡BOMBA! Juega cualquiera de tus tres cartas '+f+' para capturar las cuatro. Roba un simple rival si lo tiene y obtén dos turnos en blanco.',
+ fr:f=>'BOMBE ! Jouez l’une de vos trois cartes '+f+' pour prendre les quatre. Volez une carte simple si disponible et recevez deux tours blancs.',
+ de:f=>'BOMBE! Spiele eine deiner drei '+f+'-Karten und nimm alle vier. Nimm falls verfügbar eine Einzelkarte und erhalte zwei leere Züge.',
+ ja:f=>'爆弾！手札の'+f+'3枚のうちどれかを出して4枚すべてを獲得します。可能なら相手のカスを1枚奪い、空白の手番を2回得ます。',
+ zh:f=>'炸弹！打出手中任一张'+f+'牌，一次收取该花色全部四张牌。可夺取对手一张散牌，并获得两次空白回合。'
+});
+function trainingBombReadyReason(month,locale='en'){
+ const family=DEV_FAMILY_NAMES[month-1];
+ return family?(BOMB_GROUP_COPY[locale]||BOMB_GROUP_COPY.en)(family):null;
+}
+// Explain why a two-in-hand/one-on-table family cannot safely be delayed:
+// only the ONE unaccounted family card may be held by the opponent.
+// If a capture scores immediately, retain the higher-priority score reason.
+const FAMILY_TIMING_COPY=Object.freeze({
+ en:(h,f,family)=>'Play '+h+' onto '+f+'. You hold two '+family+
+  ' cards; take this match now. Otherwise the computer could take the table card first, leaving you to discard a '+family+' card without a capture.',
+ ko:(h,f,family)=>h+'을 '+f+'에 내세요. 손에 '+family+' 패가 두 장 있습니다. 상대가 바닥패를 먼저 먹으면 다음에 같은 패 한 장을 그냥 버려야 할 수 있습니다.',
+ es:(h,f,family)=>'Juega '+h+' sobre '+f+'. Tienes dos cartas '+family+
+  '; si el rival toma primero la carta de la mesa, podrías tener que descartar una sin capturar.',
+ fr:(h,f,family)=>'Jouez '+h+' sur '+f+'. Vous avez deux cartes '+family+
+  '. Si l’adversaire prend la carte de la table, vous pourriez devoir en défausser une sans prise.',
+ de:(h,f,family)=>'Spiele '+h+' auf '+f+'. Du hast zwei '+family+
+  '-Karten. Nimmt der Gegner die Tischkarte zuerst, musst du eventuell eine ohne Fang abwerfen.',
+ ja:(h,f,family)=>h+'を'+f+'に出しましょう。'+family+'の札が手元に2枚あります。相手に場札を先に取られると、あとで1枚を取れずに捨てる可能性があります。',
+ zh:(h,f,family)=>'用'+h+'配对'+f+'。你手中有两张'+family+'牌。如果对手先拿走桌面匹配牌，你之后可能不得不白白打出一张。'
+});
+function familyPairTimingReason(handId,floorId,visible={},deck=[],scorePlayer=null,
+ locale='en',handLabel=handId,floorLabel=floorId){
+ const month=monthOf(handId);
+ if(!Array.isArray(deck)||month<1||month>12||monthOf(floorId)!==month||
+  !visible.hand?.includes(handId)||!visible.floor?.includes(floorId))return null;
+ if(unique(visible.hand).filter(id=>monthOf(id)===month).length!==2||
+    unique(visible.floor).filter(id=>monthOf(id)===month).length!==1)return null;
+ const family=deck.filter(c=>c.month===month);
+ const accounted=new Set([...(visible.hand||[]),...(visible.floor||[]),
+  ...(visible.humanCaptured||[]),...(visible.computerCaptured||[])]);
+ if(family.length!==4||family.filter(c=>!accounted.has(c.id)).length!==1)return null;
+ if(typeof scorePlayer==='function'){
+  const captured=cardsFor(visible.humanCaptured||[],deck);
+  const played=family.find(c=>c.id===handId),target=family.find(c=>c.id===floorId);
+  if(!played||!target)return null;
+  try{
+   for(const gukjinMode of ['animal','pi']){
+    const before=scorePlayer({captured,gukjinMode})?.total;
+    const after=scorePlayer({captured:[...captured,played,target],gukjinMode})?.total;
+    if(!Number.isFinite(before)||!Number.isFinite(after)||after>before)return null;
+   }
+  }catch{return null;}
+ }
+ return (FAMILY_TIMING_COPY[locale]||FAMILY_TIMING_COPY.en)(
+  handLabel,floorLabel,DEV_FAMILY_NAMES[month-1]);
+}
+// Use the same trusted score-based discard ranking for BOTH the recommended
+// safe match and a stronger rejected threat. Do not guess unseen card owners.
+function safestDiscardExplanation(visible={},deck=[],scorePlayer=null,
+ locale='en',label=id=>id){
+ const ranked=safestDiscard(visible,deck,scorePlayer);
+ if(!ranked?.choice)return null;
+ const best=ranked.choice,name=label(best.cardId);
+ const publicIds=new Set([...(visible.hand||[]),...(visible.floor||[]),
+  ...(visible.humanCaptured||[]),...(visible.computerCaptured||[])]);
+ const possible=deck.filter(c=>c.month===monthOf(best.cardId)&&!publicIds.has(c.id));
+ const biggest=[...ranked.alternatives].filter(r=>r.maximumGain>best.maximumGain&&r.evidence)
+  .sort((a,b)=>b.maximumGain-a.maximumGain)[0];
+ const safeMatch=possible.length===1?label(possible[0].id):null;
+ if(locale!=='en'){
+  const generic=(T[locale]||T.en).noMatch(name);
+  if(!biggest)return generic;
+  const warning=riskyDiscardCopy(name,label(biggest.cardId),biggest,locale,
+   label(biggest.evidence.matchingId));
+  return warning||generic;
+ }
+ let reason='Discard '+name+'.';
+ if(best.maximumGain===0&&safeMatch)
+  reason+=' The only possible matching card is '+safeMatch+
+   '; capturing this discard would not give the computer an immediate point.';
+ else if(best.maximumGain===0)
+  reason+=' It offers the computer no immediate scoring capture.';
+ else reason+=' It has the lowest modeled immediate scoring risk among your available discards.';
+ if(!biggest)return reason;
+ const rejected=label(biggest.cardId),matching=label(biggest.evidence.matchingId);
+ const warning=riskyDiscardCopy(name,rejected,biggest,'en',matching);
+ const conditional=warning?.slice(warning.indexOf('If the computer has '));
+ return reason+' Do not discard '+rejected+'. '+(conditional||'That card could give the computer an immediate scoring advantage.');
+}
+
+const api=Object.freeze({monthOf,securedDiscard,lockedDiscardReason,trainingBombReadyGroups,trainingBombReadyReason,familyPairTimingReason,safestDiscardExplanation,immediateStripePointReason,drawTargetScore,recommendDrawTarget,stripePotential,captureOptions,onlyCaptureOption,onlyCaptureText,discardDanger,safestDiscard,riskyDiscardCopy,captureComparison,captureComparisonCopy,discardText,recommendBombBlank,bombBlankText,bombOnlyText,T,options,cardsFor});
 root.GoStopDevTrainingAdviceLogic=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
