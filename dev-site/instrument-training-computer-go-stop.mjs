@@ -19,7 +19,7 @@ export function instrumentTrainingComputerGoStop(source){
   '        });',
   "        const explicit=suggestion?.decision==='go'||suggestion?.decision==='stop';",
   "        const decision=explicit?suggestion.decision:aiGoStopDecision(engine.projectStateForViewer(state,PLAYER_B),sc).decision;",
-  "        dev.recordDecision?.({suggestion,decision,aiScore:sc.total,humanScore:scorePlayer(state.human).total,goCount:state.ai.go||0,remainingHand:state.ai.hand.length,remainingDeck:state.deck.length,stopValue:calculateFinalScore('ai').total});",
+  "        try{dev.recordDecision?.({suggestion,decision,aiScore:sc.total,humanScore:scorePlayer(state.human).total,goCount:state.ai.go||0,remainingHand:state.ai.hand.length,remainingDeck:state.deck.length,stopValue:calculateFinalScore('ai').total});}catch(_){}",
   "        return decision==='go';",
   '        }catch(_){ /* Preserve original AI if the dev advisor fails. */ }',
   '      }',

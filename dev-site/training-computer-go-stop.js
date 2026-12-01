@@ -18,7 +18,8 @@ function choose({deck=[],floor=[],ai=null,humanCaptured=[],humanHandCount=0,
   deck,floorIds:ids(floor),ownHandIds:ids(ai.hand),
   ownCapturedIds:ids(ai.captured),opponentCapturedIds:ids(humanCaptured),
   opponentHandSize:humanHandCount,ownScore:aiScore,opponentScore:humanScore,
-  scorePlayer:engine.scorePlayer
+  scorePlayer:engine.scorePlayer,sequence:true,
+  ownBombMonths:Array.isArray(ai.hiddenTripleMonths)?ai.hiddenTripleMonths.filter(m=>!(ai.shakenMonths||[]).includes(m)):[]
  });
  if(!risk)return null;
  let decision=null,reason='uncertain';
@@ -27,6 +28,8 @@ function choose({deck=[],floor=[],ai=null,humanCaptured=[],humanHandCount=0,
  if(!risk.opponentCanFinish){
   decision=risk.ownCanScore?'go':'stop';
   reason=risk.ownCanScore?'no opponent finish route; computer can gain':'no additional computer scoring route';
+ }else if(humanScore>=5&&risk.sequential?.examined&&risk.sequential.protectedScoreShare<.72){
+  decision='stop';reason='opponent-first scenarios do not preserve a sufficiently reliable scoring capture';
  }else if(risk.ownCanScore&&(risk.ownProtectedScoring||risk.ownScoreChance>.93)&&
           risk.ownScoreChance>.72&&risk.ownScoreChance>risk.opponentWinChance+.2){
   decision='go';reason='computer scoring upside outweighs opponent risk';

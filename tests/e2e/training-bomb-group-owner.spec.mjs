@@ -173,3 +173,17 @@ for(const viewport of [{name:'PC',width:1440,height:900},{name:'Android',width:3
   await expect(page.locator('#floor .dev-training-equivalent-target')).toHaveCount(0);
  });
 }
+
+test('isolated presentation observer records the five-bird milestone and captured art failures',async({page})=>{
+ await page.goto('/',{waitUntil:'domcontentloaded'});
+ await page.setContent(`<!doctype html><html><body><button id="trainingModeBtn">Training</button>
+ <div id="aiCaptured"><img class="captured-mini" data-card-id="m8-3" src="data:image/png;base64,invalid"></div>
+ <div id="playerCaptured"></div><div class="cpu-chip active-turn">Computer</div>
+ <div id="milestoneOverlay"><div id="milestoneTitle">5-BIRDIES!</div><div id="milestoneCards"><div data-card-id="m8-2"></div></div>
+ <div id="milestoneBirds"><span>🐦</span><span>🐦</span><span>🐦</span><span>🐦</span><span>🐦</span></div></div></body></html>`);
+ await page.addScriptTag({path:'dev-site/training-presentation-diagnostics.js'});
+ await page.locator('#trainingModeBtn').click();
+ await page.evaluate(()=>document.getElementById('milestoneOverlay').classList.add('show'));
+ await expect.poll(()=>page.evaluate(()=>globalThis.GoStopDevTrainingPresentationDiagnostics.getRecentEvents().some(x=>x.type==='captured-art-error'&&x.cardId==='m8-3'))).toBe(true);
+ await expect.poll(()=>page.evaluate(()=>globalThis.GoStopDevTrainingPresentationDiagnostics.getRecentEvents().some(x=>x.type==='milestone'&&x.birds===5&&x.activeSide==='computer'))).toBe(true);
+});
