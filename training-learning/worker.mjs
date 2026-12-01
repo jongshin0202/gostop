@@ -52,8 +52,56 @@ async function verifyIdentity(req,env,origin){
   if(!validId(account?.id)||!account?.email)return null;
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(account.email).trim().toLowerCase()));
   const digest=[...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,'0')).join('');
-  if(digest!==EXPERT_HASH)return null;
-  return {accountId:account.id};
+  return {accountId:account.id,expert:digest===EXPERT_HASH};
+}
+// The public development Training experience may READ only activated
+// weights. Its separate, well-known Durable Object contains no feedback,
+// drafts, review data, account identifiers, or private model training samples.
+const PUBLIC_MODEL_NAME='gostop-dev-readonly-active-model-v1';
+const emptyPublic=()=>({ok:true,readOnly:true,developmentModelVersion:0,
+ activeCardModel:null,activeOpeningModel:null,activeGoStopModel:null,activeSpecialModel:null});
+function safePublicWeights(value,{matrix=false}={}){
+ if(!value||!Number.isSafeInteger(value.examples)||value.examples<1)return null;
+ const weights=value.weights;
+ if(!Array.isArray(weights)||!weights.length)return null;
+ const rows=matrix?weights:[weights];
+ if(rows.some(row=>!Array.isArray(row)||!row.length||
+   row.some(w=>typeof w!=='number'||!Number.isFinite(w)||w<-8||w>8)))return null;
+ return {examples:value.examples,weights:matrix?rows.map(row=>[...row]):[...weights]};
+}
+function projectActiveOnly(ownerState){
+ const version=ownerState?.developmentModelVersion;
+ if(ownerState?.ok!==true||!Number.isSafeInteger(version)||version<1)return null;
+ const card=ownerState.activeCardModel;
+ const activeCardModel=card?.version===version&&card?.weights?.length===16?
+  safePublicWeights(card):null;
+ const opening=safePublicWeights(ownerState.activeOpeningModel,{matrix:true});
+ const goStop=safePublicWeights(ownerState.activeGoStopModel);
+ const special=safePublicWeights(ownerState.activeSpecialModel);
+ if(!activeCardModel&&!opening&&!goStop&&!special)return null;
+ return {ok:true,readOnly:true,developmentModelVersion:version,
+  activeCardModel:activeCardModel?{...activeCardModel,version}:null,
+  activeOpeningModel:opening,activeGoStopModel:goStop,activeSpecialModel:special};
+}
+async function publicStore(env){
+ return env.TRAINING_DATA.get(env.TRAINING_DATA.idFromName(PUBLIC_MODEL_NAME));
+}
+async function publishOwnerActive(env,response){
+ try{
+  if(!response?.ok)return;
+  const snapshot=projectActiveOnly(await response.clone().json());
+  if(!snapshot)return;
+  await (await publicStore(env)).fetch(new Request('https://training.internal/publish-public-model',{
+   method:'POST',headers:{'content-type':'application/json'},
+   body:JSON.stringify({snapshot})
+  }));
+ }catch{/* Never block the owner's private Training state or feedback. */}
+}
+async function syncOwnerActive(env,ownerStore){
+ try{
+  const latest=await ownerStore.fetch(new Request('https://training.internal/state'));
+  await publishOwnerActive(env,latest);
+ }catch{/* Private training completion remains authoritative. */}
 }
 // These are draft decisions from the isolated server, not browser-generated
 // training samples. Finalization accepts only IDs returned by this inventory.
@@ -107,6 +155,20 @@ export class TrainingLearningStore{
   constructor(ctx,env){this.ctx=ctx;this.env=env;}
   async fetch(request){
     const url=new URL(request.url),path=url.pathname;
+    if(request.method==='GET'&&path==='/public-model'){
+      return json(await this.ctx.storage.get('activePublicSnapshot')||emptyPublic());
+    }
+    // This internal-only path is never forwarded by the public Worker router.
+    if(request.method==='POST'&&path==='/publish-public-model'){
+      const body=await readJson(request);
+      const snapshot=projectActiveOnly(body?.snapshot);
+      if(!snapshot)return fail('INVALID_ACTIVE_SNAPSHOT',400);
+      const previous=await this.ctx.storage.get('activePublicSnapshot');
+      if(!previous||snapshot.developmentModelVersion>=previous.developmentModelVersion)
+       await this.ctx.storage.put('activePublicSnapshot',snapshot);
+      return json({ok:true,version:Math.max(previous?.developmentModelVersion||0,
+       snapshot.developmentModelVersion)});
+    }
     if(request.method==='GET'&&path==='/state'){
       const state=await this.ctx.storage.get('summary')||{feedbackCount:0,confirmedCount:0,trainingGames:0};
       const model=await this.ctx.storage.get('model')||new ExpertRanker().export();
@@ -115,6 +177,7 @@ export class TrainingLearningStore{
       const goStopModel=await this.ctx.storage.get('goStopModel')||new GoStopDecisionRanker().export();
       const activeOpeningModel=await this.ctx.storage.get('activeOpeningModel')||null;
       const activeGoStopModel=await this.ctx.storage.get('activeGoStopModel')||null;
+      const activeSpecialModel=await this.ctx.storage.get('activeSpecialModel')||null;
       const activeCard=await this.ctx.storage.get('activeCardModel')||null;
       // Only publish an activated, versioned snapshot. Draft weights remain
       // trainable on the server but cannot become live recommendations.
@@ -128,7 +191,7 @@ export class TrainingLearningStore{
         weights:activeCard.weights
       }:null;
       return json({ok:true,...state,model,specialModel,openingModel,goStopModel,
-        activeCardModel,activeOpeningModel,activeGoStopModel});
+        activeCardModel,activeOpeningModel,activeGoStopModel,activeSpecialModel});
     }
     if(request.method==='GET'&&path==='/release-snapshot'){
       const summary=await this.ctx.storage.get('summary')||{};
@@ -498,16 +561,52 @@ export default {
       if(!['GET','POST'].includes(method)||headers.some(h=>!['authorization','content-type'].includes(h)))return json({ok:false},403,responseHeaders);
       return new Response(null,{status:204,headers:responseHeaders});
     }
-    const supported=new Set(['/api/training/state','/api/training/release-snapshot','/api/training/history','/api/training/review','/api/training/feedback','/api/training/special-feedback','/api/training/go-stop-feedback','/api/training/opening-feedback','/api/training/complete','/api/training/finalize']);
-    if(!supported.has(url.pathname)||!['GET','POST'].includes(request.method))return json({ok:false,error:'NOT_FOUND'},404,responseHeaders);
+    const supported=new Set(['/api/training/state','/api/training/public-model',
+      '/api/training/release-snapshot','/api/training/history','/api/training/review',
+      '/api/training/feedback','/api/training/special-feedback','/api/training/go-stop-feedback',
+      '/api/training/opening-feedback','/api/training/complete','/api/training/finalize']);
+    if(!supported.has(url.pathname)||!['GET','POST'].includes(request.method))
+      return json({ok:false,error:'NOT_FOUND'},404,responseHeaders);
+    // This is a read-only active snapshot suitable for the public Training
+    // experience (including guests). It cannot access feedback or draft data.
+    if(url.pathname==='/api/training/public-model'){
+      if(request.method!=='GET')return json({ok:false,error:'METHOD_NOT_ALLOWED'},405,responseHeaders);
+      const response=await (await publicStore(env)).fetch(
+       new Request('https://training.internal/public-model'));
+      const headers=new Headers(response.headers);
+      Object.entries(responseHeaders).forEach(([k,v])=>headers.set(k,v));
+      return new Response(response.body,{status:response.status,headers});
+    }
     const account=await verifyIdentity(request,env,origin);
     if(!account)return json({ok:false,error:'AUTH_REQUIRED'},401,responseHeaders);
-    const id=env.TRAINING_DATA.idFromName(account.accountId);
+    if(!account.expert){
+      if(url.pathname==='/api/training/state'&&request.method==='GET'){
+        const response=await (await publicStore(env)).fetch(
+         new Request('https://training.internal/public-model'));
+        const headers=new Headers(response.headers);
+        Object.entries(responseHeaders).forEach(([k,v])=>headers.set(k,v));
+        return new Response(response.body,{status:response.status,headers});
+      }
+      return json({ok:false,error:'TRAINING_EXPERT_ONLY'},403,responseHeaders);
+    }
+    const ownerStore=env.TRAINING_DATA.get(env.TRAINING_DATA.idFromName(account.accountId));
     const suffix=url.pathname.replace('/api/training','');
-    const internal=new Request('https://training.internal'+suffix+url.search,{method:request.method,
-      ...(request.method==='POST'?{headers:{'content-type':'application/json'},body:await request.text()}:{})});
-    const response=await env.TRAINING_DATA.get(id).fetch(internal);
-    const headers=new Headers(response.headers);Object.entries(responseHeaders).forEach(([k,v])=>headers.set(k,v));
+    const internal=new Request('https://training.internal'+suffix+url.search,{
+      method:request.method,...(request.method==='POST'?
+       {headers:{'content-type':'application/json'},body:await request.text()}:{})
+    });
+    const response=await ownerStore.fetch(internal);
+    // On owner state read, bootstrap a public active snapshot from the existing
+    // per-owner Training data. After a confirmed model activation, refresh it.
+    if(request.method==='GET'&&suffix==='/state')await publishOwnerActive(env,response);
+    if(request.method==='POST'&&['/complete','/finalize'].includes(suffix)&&response.ok){
+      try{
+        const result=await response.clone().json();
+        if(result.developmentModelUpdated===true)await syncOwnerActive(env,ownerStore);
+      }catch{}
+    }
+    const headers=new Headers(response.headers);
+    Object.entries(responseHeaders).forEach(([k,v])=>headers.set(k,v));
     return new Response(response.body,{status:response.status,headers});
   }
 };
