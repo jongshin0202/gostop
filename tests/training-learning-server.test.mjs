@@ -781,3 +781,48 @@ test('a public active snapshot cannot be overwritten with draft or invalid weigh
    'a stale owner state cannot roll back public weights');
  }finally{t.restore();}
 });
+
+test('guest and regular dev users consume only activated weights through the browser cloud client',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const vm=await import('node:vm');
+ const {createRequire}=await import('node:module');
+ const require=createRequire(import.meta.url);
+ const {activeSnapshot}=require('../dev-site/training-model-inference.js');
+ const script=readFileSync(new URL('../training-learning/cloud-client.js',import.meta.url),'utf8');
+ const requests=[];
+ const w=Array(16).fill(0);w[3]=1.8;
+ const publicState={ok:true,readOnly:true,developmentModelVersion:12,
+  activeCardModel:{version:12,examples:67,weights:w},
+  activeOpeningModel:null,activeGoStopModel:null,activeSpecialModel:null};
+ let token='';
+ const localStorage={getItem:key=>key==='gostop-auth-token'?token:null};
+ const context={
+  location:{hostname:'gostop-dev.vercel.app'},
+  localStorage,
+  AbortSignal,
+  fetch:async(url,opts)=>{
+   requests.push({url,headers:opts.headers});
+   const path=new URL(url).pathname;
+   if(path==='/api/training/public-model')
+    return {ok:true,status:200,json:async()=>publicState};
+   if(path==='/api/training/state'&&token)
+    return {ok:true,status:200,json:async()=>publicState};
+   return {ok:false,status:401,json:async()=>({ok:false,error:'AUTH_REQUIRED'})};
+  }
+ };
+ context.globalThis=context;
+ vm.runInNewContext(script,context);
+ const cloud=context.GoStopTrainingCloud;
+ assert.ok(cloud);
+ const guest=await cloud.state();
+ assert.deepEqual(activeSnapshot(guest),{version:12,examples:67,weights:w});
+ assert.equal(new URL(requests.at(-1).url).pathname,'/api/training/public-model');
+ assert.equal(requests.at(-1).headers.authorization,undefined);
+ await assert.rejects(()=>cloud.feedback({gameId:'guest-fake'}),/Log in/);
+ token='dev-ordinary-user-token';
+ const other=await cloud.state();
+ assert.deepEqual(activeSnapshot(other),activeSnapshot(guest));
+ assert.equal(new URL(requests.at(-1).url).pathname,'/api/training/state');
+ assert.equal(requests.at(-1).headers.authorization,'Bearer '+token);
+ assert.equal(Object.hasOwn(other,'model'),false);
+});
