@@ -45,3 +45,17 @@ test('no regular cards and two playable Bomb blanks produce explicit card-debt g
  }
  assert.equal(logic.bombOnlyText('unsupported'),logic.bombOnlyText('en'));
 });
+
+test('Bomb readiness requires positive native armed evidence, not matching triple geometry',()=>{
+ const deck=[...Array.from({length:4},(_,i)=>({id:'m8-'+(i+1),month:8})),
+  ...Array.from({length:4},(_,i)=>({id:'m6-'+(i+1),month:6}))];
+ const v={hand:['m8-2','m8-3','m8-4','m6-1','m6-2','m6-3'],floor:['m8-1','m6-4']};
+ assert.equal(logic.trainingTripleMatchGroups(v,deck).length,2);
+ assert.deepEqual(logic.trainingBombReadyGroups(v,deck),[]);
+ assert.deepEqual(logic.trainingBombReadyGroups({...v,armedHandIds:[]},deck),[]);
+ assert.deepEqual(logic.trainingBombReadyGroups({...v,armedHandIds:['m8-2','m8-3']},deck),[]);
+ assert.deepEqual(logic.trainingBombReadyGroups({...v,armedHandIds:['m6-1','m6-2','m6-3']},deck).map(g=>g.month),[6]);
+ assert.deepEqual(logic.trainingBombReadyGroups({...v,armedHandIds:v.hand},deck).map(g=>g.month),[6,8]);
+ assert.equal(logic.trainingNormalTripleReason('m8-2','m8-1',{...v,armedHandIds:[]},deck,'en','Hill Picture','Hill Bright'),'Play Hill Picture onto Hill Bright. A Bomb is not allowed for this family.');
+ assert.equal(logic.trainingNormalTripleReason('m8-2','m8-1',{...v,armedHandIds:v.hand},deck,'en'),null);
+});

@@ -87,3 +87,52 @@ for(const viewport of [{name:'PC',width:1440,height:900},
    globalThis.GoStopTrainingRecommendationDev.getStatus().bombTransition)).toBe(false);
  });
 }
+
+for(const viewport of [{name:'PC',width:1440,height:900},{name:'Android',width:390,height:844}]){
+ test('shaken Hill gives only a normal capture recommendation on '+viewport.name,async({page})=>{
+  await page.setViewportSize(viewport);
+  await page.goto('/',{waitUntil:'domcontentloaded'});
+  await page.setContent(`<!doctype html><html lang="en"><body>
+   <button id="trainingModeBtn">Training</button>
+   <aside id="trainingCoachPanel" hidden><strong id="trainingCoachTitle">RECOMMENDED MOVE</strong>
+   <p id="trainingCoachText">Play Hill Picture onto Hill Bright.</p></aside>
+   <div class="human-chip active-turn">Player</div><div class="cpu-chip">Computer</div>
+   <div id="playerHand">
+    <button class="hand-card" data-card-id="m8-2">Hill Picture</button>
+    <button class="hand-card" data-card-id="m8-3">Hill Single</button>
+    <button class="hand-card" data-card-id="m8-4">Hill Single</button>
+   </div><div id="floor"><button class="floor-card" data-card-id="m8-1">Hill Bright</button></div>
+   <div id="playerCaptured"></div><div id="aiCaptured"></div>
+   <dialog id="shakeDialog"></dialog><dialog id="bombDialog"></dialog>
+   <dialog id="resultDialog"></dialog></body></html>`);
+  await page.evaluate(()=>{globalThis.GoStopEngine={masterDeck:[
+   {id:'m8-1',month:8,type:'bright',flags:[]},
+   {id:'m8-2',month:8,type:'animal',flags:[]},
+   {id:'m8-3',month:8,type:'pi',flags:[]},
+   {id:'m8-4',month:8,type:'pi',flags:[]}
+  ]};});
+  await page.addScriptTag({path:'dev-site/training-advice-logic.js'});
+  await page.addScriptTag({path:'dev-site/training-recommendation-preserver.js'});
+  await page.locator('#trainingModeBtn').click();
+  await page.evaluate(()=>{
+   document.querySelector('[data-card-id="m8-2"]').classList.add('matchable');
+   document.querySelector('[data-card-id="m8-1"]').classList.add('training-recommended');
+   document.querySelector('#trainingCoachPanel').hidden=false;
+  });
+  await expect(page.locator('#trainingCoachText')).toHaveText('Play Hill Picture onto Hill Bright. A Bomb is not allowed for this family.');
+  await expect(page.locator('#playerHand .dev-training-bomb-group')).toHaveCount(0);
+  await expect(page.locator('#playerHand .matchable')).toHaveCount(1);
+  await expect(page.locator('[data-card-id="m8-2"]')).toHaveClass(/matchable/);
+  await expect(page.locator('[data-card-id="m8-1"]')).toHaveClass(/training-recommended/);
+  await page.evaluate(()=>document.dispatchEvent(new CustomEvent('gostop-hand-activate',{bubbles:true,detail:{cardId:'m8-2'}})));
+  expect(await page.evaluate(()=>globalThis.GoStopTrainingRecommendationDev.getStatus().bombTransition)).toBe(false);
+ });
+}
+test('native readiness loss invalidates stale Bomb advice with identical card IDs',async({page})=>{
+ await setup(page);
+ await page.evaluate(()=>document.querySelectorAll('#playerHand .armed-bomb-card').forEach(el=>el.classList.remove('armed-bomb-card')));
+ await expect.poll(()=>page.evaluate(()=>globalThis.GoStopTrainingRecommendationDev.getStatus().bombPriority)).toBe(false);
+ await expect(page.locator('#playerHand .dev-training-bomb-group')).toHaveCount(0);
+ await expect(page.locator('#trainingCoachText')).toContainText('A Bomb is not allowed for this family.');
+ await expect(page.locator('#playerHand .matchable')).toHaveCount(1);
+});
