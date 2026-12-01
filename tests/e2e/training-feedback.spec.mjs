@@ -594,7 +594,7 @@ test('one last matching card and zero-point opponent changes native STOP advice 
  await showGoStopChoice(page,{opponentScore:0,hasMatch:true});
  await expect(page.locator('#goBtn')).toHaveClass(/training-choice-recommended/);
  await expect(page.locator('#stopBtn')).not.toHaveClass(/training-choice-recommended/);
- await expect(page.locator('#trainingCoachText')).toContainText('computer has 0 points');
+ await expect(page.locator('#trainingCoachText')).toContainText('matches Rose card on the table');
  await page.locator('#goBtn').click();
  await expect(page.locator('#trainingFeedbackDialog')).toBeHidden();
  expect(server.items).toHaveLength(0,'following corrected advice is no disagreement');
