@@ -152,13 +152,16 @@ function shakenOverride(currentHandId,currentFloorId){
 }
 
 
+// Read native readiness, never infer a Bomb from a matching triple alone.
+function bombVisible(){
+ return {hand:cardIds('#playerHand .hand-card[data-card-id]'),
+  floor:cardIds('#floor .floor-card[data-card-id]'),
+  armedHandIds:cardIds('#playerHand .hand-card.armed-bomb-card[data-card-id]')};
+}
 function bombReadyOverride(currentHandId){
  const logic=globalThis.GoStopDevTrainingAdviceLogic;
  const deck=globalThis.GoStopEngine?.masterDeck||[];
- const ready=logic?.trainingBombReadyGroups?.({
-  hand:cardIds('#playerHand .hand-card[data-card-id]'),
-  floor:cardIds('#floor .floor-card[data-card-id]')
- },deck)||[];
+ const ready=logic?.trainingBombReadyGroups?.(bombVisible(),deck)||[];
  if(!ready.length)return null;
  const group=ready.find(item=>item.handIds.includes(currentHandId))||ready[0];
  if(!group||!group.handIds.every(id=>hand.querySelector('.hand-card[data-card-id="'+id+'"]'))||
@@ -168,6 +171,14 @@ function bombReadyOverride(currentHandId){
  if(!explanation)return null;
  return {handId:group.handIds.includes(currentHandId)?currentHandId:group.handIds[0],
   floorId:group.floorId,bombIds:group.handIds,bombPriority:true,text:explanation};
+}
+function normalTripleOverride(currentHandId,currentFloorId){
+ if(!currentHandId||!currentFloorId)return null;
+ const logic=globalThis.GoStopDevTrainingAdviceLogic;
+ const reason=logic?.trainingNormalTripleReason?.(currentHandId,currentFloorId,bombVisible(),
+  globalThis.GoStopEngine?.masterDeck||[],document.documentElement.lang||'en',
+  cardLabel(currentHandId),cardLabel(currentFloorId));
+ return reason?{handId:currentHandId,floorId:currentFloorId,familyPriority:true,text:reason}:null;
 }
 function bombBlankOverride(currentFloorId,originalTitle){
  if(currentFloorId||!/^(Recommended Move|추천 수|Jugada recomendada|Coup conseillé|Empfohlener Zug|おすすめの一手|推荐出牌)$/i.test(originalTitle))return null;
@@ -334,6 +345,11 @@ function sync(){
   if(lock){reset();suppressed=true;}
   return;
  }
+ // Readiness can change without card IDs changing (e.g. a Shake declaration).
+ if(lock?.bombPriority&&!lock.bombIds.every(id=>
+  hand.querySelector('.hand-card.armed-bomb-card[data-card-id="'+id+'"]'))){
+  reset();suppressed=false;
+ }
  const sig=handSignature(),tableSig=floorSignature();
  const currentBlankKey=blankKey(sig,tableSig);
  if(blankDismissedAt&&blankDismissedAt!==currentBlankKey)blankDismissedAt=null;
@@ -376,7 +392,8 @@ function sync(){
     familyCaptureOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null)||
     saferDiscardOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null)||
     safeTwoTableOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null)||
-    modelOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null);
+    modelOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null)||
+    normalTripleOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null);
    lock={handSignature:sig,floorSignature:tableSig,hand:corrective?.handId||recommendation.dataset.cardId,
     floor:corrective?.floorId||recommendedFloor?.dataset.cardId||null,
     title:originalTitle,text:corrective?.text||originalText,ppeokOverride:!!corrective?.stackCardIds,shakenOverride:!!(corrective&&!corrective.stackCardIds&&!corrective.riskOverride&&!corrective.blankOverride&&!corrective.familyPriority&&!corrective.safeTwoPriority&&!corrective.modelPriority&&!corrective.bombPriority),riskOverride:!!corrective?.riskOverride,blankOverride:!!corrective?.blankOverride,familyPriority:!!corrective?.familyPriority,safeTwoPriority:!!corrective?.safeTwoPriority,modelPriority:!!corrective?.modelPriority,bombPriority:!!corrective?.bombPriority,bombIds:corrective?.bombIds||[]};
@@ -423,7 +440,8 @@ function sync(){
  }
 }
 function markBombTransition(cardId){
- if(trainingActive&&lock?.bombPriority&&lock.bombIds?.includes(cardId)){
+ if(trainingActive&&lock?.bombPriority&&lock.bombIds?.includes(cardId)&&
+    lock.bombIds.every(id=>hand.querySelector('.hand-card.armed-bomb-card[data-card-id="'+id+'"]'))){
   bombTransition={cpuObserved:false};
   queueMicrotask(sync);
  }
@@ -449,11 +467,12 @@ document.addEventListener('click',event=>{
  if(confirm.id==='bombBtn'&&!document.querySelector('#bombDialog[open]'))return;
  if(confirm.id==='keepSecretBtn'&&!document.querySelector('#shakeDialog[open]'))return;
  const logic=globalThis.GoStopDevTrainingAdviceLogic;
- const ready=logic?.trainingBombReadyGroups?.({
-  hand:cardIds('#playerHand .hand-card[data-card-id]'),
-  floor:cardIds('#floor .floor-card[data-card-id]')
- },globalThis.GoStopEngine?.masterDeck||[])||[];
- if(ready.length){bombTransition={cpuObserved:false};queueMicrotask(sync);}
+ // An open native decision is authoritative for its own triple only.
+ const dialogCards=cardIds((confirm.id==='bombBtn'?'#bombCards':'#shakeCards')+' .magnified-card[data-card-id]');
+ const ready=logic?.trainingTripleMatchGroups?.(bombVisible(),globalThis.GoStopEngine?.masterDeck||[])||[];
+ if(dialogCards.length===3&&ready.some(group=>group.handIds.every(id=>dialogCards.includes(id)))){
+  bombTransition={cpuObserved:false};queueMicrotask(sync);
+ }
 },{capture:true});
 document.addEventListener('gostop-hand-reset',()=>{
  bombTransition=null;reset();suppressed=false;

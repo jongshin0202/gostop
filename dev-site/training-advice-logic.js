@@ -485,7 +485,8 @@ function discardText(cardId,visible,deck,locale='en',name=''){
 
 const DEV_FAMILY_NAMES=Object.freeze(['Pine','Plum','Cherry','Vine','Iris','Rose','Bush',
  'Hill','Daisy','Star','Berry','Willow']);
-function trainingBombReadyGroups(visible={},deck=[]){
+// Geometry alone is insufficient: a declared Shake still has three cards.
+function trainingTripleMatchGroups(visible={},deck=[]){
  if(!Array.isArray(deck))return [];
  const hand=unique(visible.hand),floor=unique(visible.floor),groups=[];
  for(let month=1;month<=12;month++){
@@ -497,6 +498,26 @@ function trainingBombReadyGroups(visible={},deck=[]){
   groups.push(Object.freeze({month,handIds,floorId:floorIds[0]}));
  }
  return groups;
+}
+// The frozen game renders armed-bomb-card from armedBombMonths. Require
+// positive native eligibility evidence for every card, not just card counts.
+function trainingBombReadyGroups(visible={},deck=[]){
+ const armed=new Set(unique(visible.armedHandIds));
+ return trainingTripleMatchGroups(visible,deck).filter(group=>group.handIds.every(id=>armed.has(id)));
+}
+const NON_BOMB_TRIPLE_COPY=Object.freeze({
+ en:(h,f)=>'Play '+h+' onto '+f+'. A Bomb is not allowed for this family.',
+ ko:(h,f)=>h+'을 '+f+'에 내세요. 이 월 패는 폭탄을 할 수 없습니다.',
+ es:(h,f)=>'Juega '+h+' sobre '+f+'. Esta familia no puede hacer una Bomba.',
+ fr:(h,f)=>'Jouez '+h+' sur '+f+'. Une Bombe est impossible pour cette famille.',
+ de:(h,f)=>'Spiele '+h+' auf '+f+'. Für diese Familie ist keine Bombe möglich.',
+ ja:(h,f)=>h+'を'+f+'に出しましょう。この月の札では爆弾はできません。',
+ zh:(h,f)=>'用'+h+'配对'+f+'。这一花色不能使用炸弹。'
+});
+function trainingNormalTripleReason(handId,floorId,visible={},deck=[],locale='en',handLabel='',floorLabel=''){
+ const group=trainingTripleMatchGroups(visible,deck).find(g=>g.handIds.includes(handId)&&g.floorId===floorId);
+ if(!group||!Array.isArray(visible.armedHandIds)||trainingBombReadyGroups(visible,deck).some(g=>g.month===group.month))return null;
+ return (NON_BOMB_TRIPLE_COPY[locale]||NON_BOMB_TRIPLE_COPY.en)(handLabel||handId,floorLabel||floorId);
 }
 const BOMB_GROUP_COPY=Object.freeze({
  en:f=>'BOMB! Play any of your three '+f+' cards to capture all four '+f+
@@ -588,7 +609,7 @@ function safestDiscardExplanation(visible={},deck=[],scorePlayer=null,
  return reason+' Do not discard '+rejected+'. '+(conditional||'That card could give the computer an immediate scoring advantage.');
 }
 
-const api=Object.freeze({monthOf,securedDiscard,lockedDiscardReason,trainingBombReadyGroups,trainingBombReadyReason,familyPairTimingReason,safestDiscardExplanation,immediateStripePointReason,drawTargetScore,recommendDrawTarget,stripePotential,captureOptions,onlyCaptureOption,onlyCaptureText,discardDanger,safestDiscard,riskyDiscardCopy,captureComparison,captureComparisonCopy,discardText,recommendBombBlank,bombBlankText,bombOnlyText,T,options,cardsFor});
+const api=Object.freeze({monthOf,securedDiscard,lockedDiscardReason,trainingTripleMatchGroups,trainingBombReadyGroups,trainingBombReadyReason,trainingNormalTripleReason,familyPairTimingReason,safestDiscardExplanation,immediateStripePointReason,drawTargetScore,recommendDrawTarget,stripePotential,captureOptions,onlyCaptureOption,onlyCaptureText,discardDanger,safestDiscard,riskyDiscardCopy,captureComparison,captureComparisonCopy,discardText,recommendBombBlank,bombBlankText,bombOnlyText,T,options,cardsFor});
 root.GoStopDevTrainingAdviceLogic=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
