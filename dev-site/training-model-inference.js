@@ -136,7 +136,8 @@ async function start(){
  enabled=true;snapshot=null;
  const thisSequence=++sequence;
  try{
-  const state=await root.GoStopTrainingCloud?.state?.();
+  const cloud=root.GoStopTrainingCloud;
+  const state=await (cloud?.inference?.()??cloud?.state?.());
   if(enabled&&thisSequence===sequence)snapshot=activeSnapshot(state);
  }catch{if(enabled&&thisSequence===sequence)snapshot=null;}
 }

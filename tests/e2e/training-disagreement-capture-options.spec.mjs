@@ -25,8 +25,21 @@ async function fixture(page,{lang='en',roseFloor=true,training=true}={}){
  await page.addScriptTag({path:'dev-site/training-advice-logic.js'});
  await page.addScriptTag({path:'dev-site/training-context-coach.js'});
  await page.addScriptTag({path:'dev-site/training-recommendation-preserver.js'});
+ // Expert dialogue tests must use the permitted GoStopper-style account
+ // identity; ordinary users now run inference-only with no expert prompts.
+ await page.evaluate(async()=>{
+  const email='e2e-expert-disagreement@example.test';
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(email));
+  globalThis.__GoStopFeedbackTestHash=[...new Uint8Array(digest)]
+   .map(v=>v.toString(16).padStart(2,'0')).join('');
+  globalThis.GoStopRanked={getAccount:()=>({email})};
+ });
  await page.addScriptTag({path:'training-learning/feedback-ui.js'});
- if(training)await page.locator('#trainingModeBtn').click();
+ if(training){
+  await page.locator('#trainingModeBtn').click();
+  await expect.poll(()=>page.evaluate(()=>
+   globalThis.GoStopTrainingFeedbackDev.getStatus().authorized)).toBe(true);
+ }
  await page.evaluate(()=>{
   document.querySelector('#playerHand [data-card-id="m4-4"]').classList.add('matchable');
   document.querySelector('#floor [data-card-id="m4-1"]').classList.add('training-recommended');

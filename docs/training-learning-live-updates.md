@@ -54,6 +54,34 @@ See `training-learning/update-cadence.mjs`,
 `tests/training-update-cadence.test.mjs`, and
 `tests/training-learning-server.test.mjs` for the current verified boundary.
 
+## Development-only account boundary and inference-only players
+
+On the development site, **only the authenticated GoStopper expert account**
+(`jwshin1@gmail.com`) may submit opening/card/special/GO–STOP judgments,
+finalize Training reviews, increment completed-game learning counters, train
+draft weights, or trigger activation. The Cloudflare Training Worker verifies
+the email against the separate development authority on **every** request.
+Browser UI hiding is secondary; all learning and history endpoints are
+server-side expert-only.
+
+Every other **signed-in development player** enters an inference-only Training
+Mode. They see the normal Training recommendation without expert disagreement
+or opening-strategy review dialogs, cannot send feedback, and obtain the
+latest **activated** development weights through a read-only
+`GET /api/training/inference` endpoint. That response contains only version,
+training-example counts and sanitized activated weight arrays, never the
+expert's draft weights, past game identifiers, labels, account details or
+training history. A separate development Durable Object holds this snapshot.
+An expert's authenticated state read seeds the shared active snapshot after
+upgrade and successful completed-game activation refreshes it. If it has not
+been seeded yet, or validation fails, inference fails closed to the existing
+rule-based advice without training or leaking drafts.
+
+**Production is unaffected:** this branch does not install new Training logic
+or weights on the Live server. The inference-only contract is designed to
+match the future fixed-weight Live release, but actual Live parity and
+production rollout require a separately approved release and device testing.
+
 ## Authenticated release snapshot (development only)
 
 Open `https://gostop-dev.vercel.app/training-model-status.html` while signed

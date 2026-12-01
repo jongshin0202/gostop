@@ -23,6 +23,7 @@ async function call(path,{method='GET',payload}={}){
 }
 globalThis.GoStopTrainingCloud=Object.freeze({
  state:()=>call('/api/training/state'),
+ inference:()=>call('/api/training/inference'),
  releaseSnapshot:()=>call('/api/training/release-snapshot'),
  history:()=>call('/api/training/history'),
  review:gameId=>call('/api/training/review?gameId='+encodeURIComponent(gameId)),

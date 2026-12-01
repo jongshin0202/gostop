@@ -83,6 +83,8 @@ test('explicit Cloudflare dev Worker produces a working runtime config before ga
   assert.match(feedback,/keepSecretBtn/);
   assert.match(feedback,/bombBtn/);
   assert.match(cloud,/special-feedback/);
+  assert.match(cloud,/\/api\/training\/inference/);
+  assert.match(readFileSync(join(output,'dev-training-model-inference.js'),'utf8'),/cloud\?\.inference/);
   assert.doesNotMatch(feedback,/\.preventDefault\(\)|\.stopPropagation\(\)/);
 
 });

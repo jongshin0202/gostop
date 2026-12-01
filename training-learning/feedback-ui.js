@@ -16,7 +16,10 @@ async function checkAccount(){
  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(email));
  const digest=[...new Uint8Array(bytes)].map(n=>n.toString(16).padStart(2,'0')).join('');
  if(digest===expectedHash)approvedEmail=email;
- if(approvedEmail)await syncStatus();
+ if(approvedEmail){
+  document.dispatchEvent(new Event('gostop-training-expert-authorized'));
+  await syncStatus();
+ }
  return !!approvedEmail;
 }
 // The only local setting is the UI preference; training data and weights live on Cloudflare.
@@ -699,7 +702,7 @@ async function safeRecord(data,label,choice){
  }finally{pendingUploads.delete(upload);}
 }
 function feedbackDialog(data){
- if(!active||!enabled()||showing)return;
+ if(!active||!verifiedAccount()||!enabled()||showing)return;
  showing=true;
  const [title,desc,recLabel,myLabel,chooseMine,chooseRec,unsure,off,done]=locale();
  modal.replaceChildren();
@@ -752,7 +755,7 @@ function feedbackDialog(data){
 }
 let queue=[];
 function showNext(){if(showing||!queue.length)return;const x=queue.shift();feedbackDialog(x);}
-function enqueue(p){if(!p)return;queue.push(p);showNext();}
+function enqueue(p){if(!p||!verifiedAccount())return;queue.push(p);showNext();}
 // Preserve the original, visible recommendation for the CURRENT hand. The
 // frozen game removes .matchable when a move begins and may temporarily
 // highlight a different target during a two-target selection. We must compare
@@ -761,7 +764,7 @@ let observedRecommendation=null,previousActivation=null,pointerSnapshot=null;
 const handSignature=()=>[...document.querySelectorAll('#playerHand .hand-card[data-card-id]')]
  .map(el=>el.dataset.cardId).filter(Boolean).sort().join('|');
 function captureRecommendation(){
- if(!active)return null;
+ if(!active||!verifiedAccount())return null;
  const hand=handSignature();
  const locked=globalThis.GoStopTrainingRecommendationDev?.getStatus?.();
  // A Bomb blank is a deck-only action, not a physical-card candidate.
@@ -805,7 +808,7 @@ function beginDisagreement(recommended,played,observed){
  enqueue({recommended,played,visible:observed.visible,legalMoves:legal});
 }
 function onHandActivation(cardId,source='click'){
- if(!active||!enabled()||modal.open||!cardId)return;
+ if(!active||!verifiedAccount()||!enabled()||modal.open||!cardId)return;
  const el=[...document.querySelectorAll('#playerHand .hand-card[data-card-id]')]
   .find(node=>node.dataset.cardId===cardId);
  if(!el||el.disabled)return;
@@ -834,7 +837,7 @@ function onHandActivation(cardId,source='click'){
 // Capture stable public information at the START of a tap/flick, before the
 // native preview can replace the visual recommendation. Never block input.
 document.addEventListener('pointerdown',event=>{
- if(!active||!enabled()||modal.open)return;
+ if(!active||!verifiedAccount()||!enabled()||modal.open)return;
  const el=event.target?.closest?.('#playerHand .hand-card[data-card-id]:not(:disabled)');
  if(!el)return;
  const observed=snapshot(),recommendation=captureRecommendation();
@@ -846,7 +849,7 @@ function onHand(event){
  if(el)onHandActivation(el.dataset.cardId);
 }
 function onTarget(event){
- if(!active||!enabled()||modal.open)return;
+ if(!active||!verifiedAccount()||!enabled()||modal.open)return;
  const el=event.target?.closest?.('#floor .target-option[data-card-id]');
  if(!el)return;
  const target=el.dataset.cardId;
@@ -861,7 +864,7 @@ function onTarget(event){
 // Read the frozen game's existing recommendation button classes. Never
 // intercept a Shake/Bomb click or invent a strategic recommendation ourselves.
 function onSpecialDecision(event){
- if(!active||!enabled()||modal.open)return;
+ if(!active||!verifiedAccount()||!enabled()||modal.open)return;
  const selected=event.target?.closest?.('#shakeBtn,#keepSecretBtn,#bombBtn,#playOneBtn');
  const dialog=selected?.closest?.('#shakeDialog,#bombDialog');
  if(!selected||!dialog?.open)return;
@@ -898,7 +901,7 @@ function onSpecialDecision(event){
 // decision dialog. No click is canceled or replayed. This is a separate
 // development-only Training observation, not a gameplay rule change.
 function onGoStopDecision(event){
- if(!active||!enabled()||modal.open)return;
+ if(!active||!verifiedAccount()||!enabled()||modal.open)return;
  const selected=event.target?.closest?.('#goBtn,#stopBtn');
  const dialog=selected?.closest?.('#decisionDialog');
  if(!selected||!dialog?.open)return;

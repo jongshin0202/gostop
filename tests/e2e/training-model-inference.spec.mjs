@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 const weights=()=>{const w=Array(16).fill(0);w[11]=2;return w;};
-async function fixture(page,{active=true,bright=false,delayed=false,legacy=false}={}){
+async function fixture(page,{active=true,bright=false,delayed=false,legacy=false,inferenceOnly=false}={}){
  await page.goto('/',{waitUntil:'domcontentloaded'});
  await page.setContent([
  '<!doctype html><html lang="en"><body>',
@@ -26,7 +26,7 @@ async function fixture(page,{active=true,bright=false,delayed=false,legacy=false
   model:{examples:active?5:6,weights:weights()}}:
   {ok:true,developmentModelVersion:4,
    activeCardModel:active?{version:4,examples:5,weights:weights()}:null};
- await page.evaluate(({state,delayed})=>{
+ await page.evaluate(({state,delayed,inferenceOnly})=>{
   globalThis.GoStopEngine={masterDeck:[
    {id:'m2-1',month:2,type:'animal',flags:['godori']},
    {id:'m2-3',month:2,type:'pi',flags:[]},
@@ -35,10 +35,17 @@ async function fixture(page,{active=true,bright=false,delayed=false,legacy=false
    {id:'m1-1',month:1,type:'bright',flags:[]},
    {id:'m1-3',month:1,type:'pi',flags:[]}
   ]};
+  const current=()=>delayed?new Promise(resolve=>{
+   globalThis.resolveCardModel=()=>resolve(state);
+  }):Promise.resolve(state);
+  globalThis.__stateReads=0;globalThis.__inferenceReads=0;
   globalThis.GoStopTrainingCloud={
-   state:()=>delayed?new Promise(resolve=>{globalThis.resolveCardModel=()=>resolve(state);}):Promise.resolve(state)
+   state:()=>{globalThis.__stateReads++;
+    if(inferenceOnly)throw Error('Expert-only state must never be requested');
+    return current();},
+   ...(inferenceOnly?{inference:()=>{globalThis.__inferenceReads++;return current();}}:{})
   };
- },{state,delayed});
+ },{state,delayed,inferenceOnly});
  await page.addScriptTag({path:'dev-site/training-model-inference.js'});
  await page.addScriptTag({path:'dev-site/training-recommendation-preserver.js'});
  await page.locator('#trainingModeBtn').click();
@@ -64,6 +71,20 @@ test('activated card weights change only equal-priority captures on PC',async({p
  await expect(page.locator('#playerHand [data-card-id="m2-3"]')).toHaveClass(/matchable/);
  await expect(page.locator('#playerHand [data-card-id="m5-3"]')).not.toHaveClass(/matchable/);
 });
+for(const viewport of [{name:'PC',width:1440,height:900},{name:'Android',width:393,height:852}]){
+ test('inference-only account uses activated model without expert state on '+viewport.name,async({page})=>{
+  await page.setViewportSize(viewport);
+  await fixture(page,{inferenceOnly:true});
+  const result=await page.evaluate(()=>({
+   stateReads:globalThis.__stateReads,inferenceReads:globalThis.__inferenceReads,
+   decision:globalThis.GoStopTrainingRecommendationDev.getStatus()
+  }));
+  expect(result.stateReads).toBe(0);
+  expect(result.inferenceReads).toBe(1);
+  expect(result.decision.modelPriority).toBe(true);
+  expect(result.decision.hand).toBe('m2-3');
+ });
+}
 test('same inference displays on Android portrait',async({page})=>{
  await page.setViewportSize({width:393,height:852});await fixture(page);
  await expect.poll(()=>page.evaluate(()=>globalThis.GoStopTrainingRecommendationDev.getStatus().hand)).toBe('m2-3');
@@ -107,3 +128,27 @@ test('leaving Training disables model and clears in-memory active weights',async
  expect(s.enabled).toBe(false);expect(s.version).toBe(null);
  expect((await page.evaluate(()=>globalThis.GoStopTrainingRecommendationDev.getStatus())).active).toBe(false);
 });
+
+for(const viewport of [{name:'PC',width:1440,height:900},{name:'Android',width:393,height:852}]){
+ test('inference-only player loads activated GO/STOP weights on '+viewport.name,async({page})=>{
+  await page.setViewportSize(viewport);
+  await page.goto('/',{waitUntil:'domcontentloaded'});
+  await page.setContent('<!doctype html><html lang="en"><body>'+
+   '<button id="trainingModeBtn">Training</button><dialog id="decisionDialog"></dialog></body></html>');
+  await page.evaluate(()=>{
+   globalThis.__inferenceCalls=0;
+   globalThis.GoStopTrainingCloud={
+    state:()=>{throw Error('Expert-only state endpoint is forbidden');},
+    inference:()=>{globalThis.__inferenceCalls++;return Promise.resolve({
+     ok:true,developmentModelVersion:5,
+     activeGoStopModel:{version:5,examples:9,weights:Array(16).fill(0)}
+    });}
+   };
+  });
+  await page.addScriptTag({path:'dev-site/training-go-stop-advice.js'});
+  await page.locator('#trainingModeBtn').click();
+  await expect.poll(()=>page.evaluate(()=>
+   globalThis.GoStopDevGoStopAdvice.getStatus().activeModelExamples)).toBe(9);
+  expect(await page.evaluate(()=>globalThis.__inferenceCalls)).toBe(1);
+ });
+}

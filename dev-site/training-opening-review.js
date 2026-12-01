@@ -59,7 +59,7 @@ const reasons={
 const languages=new Set(Object.keys(COPY)),language=()=>languages.has(document.documentElement.lang)?document.documentElement.lang:'en';
 let downloadedOpeningModel=null;
 function refreshModel(){
- if(!cloud?.state)return;
+ if(!cloud?.state||globalThis.GoStopTrainingFeedbackDev?.getStatus?.()?.authorized!==true)return;
  void cloud.state().then(result=>{
   if(result?.activeOpeningModel&&Number.isInteger(result.activeOpeningModel.examples))
    downloadedOpeningModel=result.activeOpeningModel;
@@ -93,7 +93,11 @@ function continueGame(){
  if(layer?.isConnected)layer.click(); // Invoke the frozen opening gate.
 }
 function createPanel(layer){
- const gameId=globalThis.GoStopTrainingFeedbackDev?.getStatus?.()?.gameId;
+ const account=globalThis.GoStopTrainingFeedbackDev?.getStatus?.();
+ // Inference-only players see the normal opening advice and never the
+ // expert correction gate, irrespective of training UI preferences.
+ if(account?.authorized!==true)return;
+ const gameId=account.gameId;
  const stage=document.querySelector('main.game-stage');
  if(!stage||!gameId||gameId===reviewedGameId)return;
  const vis=visible(),lang=language(),c=COPY[lang],d=DECISION[lang],names=LABELS[lang],
@@ -257,6 +261,9 @@ function schedule(){
  // unnecessary high-frequency microtasks long after the opening was reviewed.
  setTimeout(scan,32);
 }
+document.addEventListener('gostop-training-expert-authorized',()=>{
+  refreshModel();schedule();
+});
 const observer=new MutationObserver(schedule);
 observer.observe(document.body,{childList:true,subtree:false});
 document.addEventListener('click',event=>{
