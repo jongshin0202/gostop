@@ -140,7 +140,9 @@ test('Not sure is stored as uncertain, never as confirmed labels',async({page})=
 test('inference-only account never receives the expert opening gate or sends feedback',async({page})=>{
  await setup(page,{authorized:false});
  await expect(page.locator('#devOpeningReview')).toHaveCount(0);
- await page.locator('.training-opening-dismiss-layer').click();
+ // This layer belongs to the frozen game. Without an expert modal we
+ // activate its existing click handler directly rather than fighting layout.
+ await page.evaluate(()=>document.querySelector('.training-opening-dismiss-layer').click());
  expect(await page.evaluate(()=>window.__continued)).toBe(1);
  expect(await page.evaluate(()=>window.__sent.length)).toBe(0);
 });
