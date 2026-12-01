@@ -14,6 +14,24 @@ const allowed=origin=>origin==='https://gostop-dev.vercel.app'||origin==='https:
 const cors=origin=>({'access-control-allow-origin':origin,'access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'authorization,content-type','access-control-max-age':'600','vary':'Origin'});
 const DEV_AUTH='https://gostop-authority-dev.jwshin1.workers.dev/api/me';
 const EXPERT_HASH='b0af0e03e53f7d69ecd33dcf425a83d237bd3aba9dfe34ed49a315980462b6a5';
+const SHARED_INFERENCE_ID='gostop-development-activated-training-inference-v1';
+// This Durable Object contains only activated, sanitized inference weights.
+// It never stores expert labels, game IDs, email addresses, tokens or drafts.
+const EMPTY_INFERENCE=Object.freeze({ok:true,developmentModelVersion:null,
+  activeCardModel:null,activeOpeningModel:null,activeGoStopModel:null,activeSpecialModel:null});
+const validWeight=w=>typeof w==='number'&&Number.isFinite(w)&&w>=-8&&w<=8;
+function publicModel(model,version,opening=false){
+ if(!Number.isSafeInteger(version)||version<1||
+   !Number.isSafeInteger(model?.examples)||model.examples<1)return null;
+ const rows=model.weights;
+ if(opening){
+  if(!Array.isArray(rows)||rows.length!==8||
+    rows.some(row=>!Array.isArray(row)||row.length!==12||row.some(w=>!validWeight(w))))return null;
+  return {version,examples:model.examples,weights:rows.map(row=>[...row])};
+ }
+ if(!Array.isArray(rows)||rows.length!==16||rows.some(w=>!validWeight(w)))return null;
+ return {version,examples:model.examples,weights:[...rows]};
+}
 const MAX_BYTES=45000;
 const validId=id=>typeof id==='string'&&id.length>=5&&id.length<=100&&/^[a-z0-9._:-]+$/i.test(id);
 const validCardId=id=>typeof id==='string'&&/^[a-z0-9._:-]{3,64}$/i.test(id);
@@ -52,8 +70,7 @@ async function verifyIdentity(req,env,origin){
   if(!validId(account?.id)||!account?.email)return null;
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(account.email).trim().toLowerCase()));
   const digest=[...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,'0')).join('');
-  if(digest!==EXPERT_HASH)return null;
-  return {accountId:account.id};
+  return {accountId:account.id,isExpert:digest===EXPERT_HASH};
 }
 // These are draft decisions from the isolated server, not browser-generated
 // training samples. Finalization accepts only IDs returned by this inventory.
@@ -107,6 +124,47 @@ export class TrainingLearningStore{
   constructor(ctx,env){this.ctx=ctx;this.env=env;}
   async fetch(request){
     const url=new URL(request.url),path=url.pathname;
+    if(request.method==='GET'&&path==='/inference'){
+      const summary=await this.ctx.storage.get('summary')||{};
+      const version=summary.developmentModelVersion;
+      if(!Number.isSafeInteger(version)||version<1)return json(EMPTY_INFERENCE);
+      const [card,opening,goStop,special]=await Promise.all([
+        this.ctx.storage.get('activeCardModel'),
+        this.ctx.storage.get('activeOpeningModel'),
+        this.ctx.storage.get('activeGoStopModel'),
+        this.ctx.storage.get('activeSpecialModel')
+      ]);
+      return json({...EMPTY_INFERENCE,developmentModelVersion:version,
+        activeCardModel:publicModel(card,version),
+        activeOpeningModel:publicModel(opening,version,true),
+        activeGoStopModel:publicModel(goStop,version),
+        activeSpecialModel:publicModel(special,version)});
+    }
+    if(request.method==='GET'&&path==='/shared-inference'){
+      return json(await this.ctx.storage.get('sharedInference')||EMPTY_INFERENCE);
+    }
+    if(request.method==='POST'&&path==='/shared-inference'){
+      // An internal-only channel, not exposed in the external path allowlist.
+      // Validate independently and copy ONLY activated model parameters.
+      const incoming=await readJson(request),version=incoming?.developmentModelVersion;
+      if(!Number.isSafeInteger(version)||version<1)return fail('INVALID_ACTIVATED_MODEL',400);
+      const candidate={...EMPTY_INFERENCE,developmentModelVersion:version};
+      for(const [name,opening] of [
+        ['activeCardModel',false],['activeOpeningModel',true],
+        ['activeGoStopModel',false],['activeSpecialModel',false]]){
+        if(incoming[name]==null)continue;
+        candidate[name]=publicModel(incoming[name],version,opening);
+        if(!candidate[name])return fail('INVALID_ACTIVATED_MODEL',400);
+      }
+      if(!candidate.activeCardModel&&!candidate.activeOpeningModel&&
+         !candidate.activeGoStopModel&&!candidate.activeSpecialModel)
+        return fail('EMPTY_ACTIVATED_MODEL',400);
+      const previous=await this.ctx.storage.get('sharedInference');
+      if(Number(previous?.developmentModelVersion||0)>version)
+        return json({ok:true,ignoredOlderVersion:true});
+      await this.ctx.storage.put('sharedInference',candidate);
+      return json({ok:true,developmentModelVersion:version});
+    }
     if(request.method==='GET'&&path==='/state'){
       const state=await this.ctx.storage.get('summary')||{feedbackCount:0,confirmedCount:0,trainingGames:0};
       const model=await this.ctx.storage.get('model')||new ExpertRanker().export();
@@ -498,15 +556,49 @@ export default {
       if(!['GET','POST'].includes(method)||headers.some(h=>!['authorization','content-type'].includes(h)))return json({ok:false},403,responseHeaders);
       return new Response(null,{status:204,headers:responseHeaders});
     }
-    const supported=new Set(['/api/training/state','/api/training/release-snapshot','/api/training/history','/api/training/review','/api/training/feedback','/api/training/special-feedback','/api/training/go-stop-feedback','/api/training/opening-feedback','/api/training/complete','/api/training/finalize']);
+    const supported=new Set(['/api/training/state','/api/training/inference','/api/training/release-snapshot','/api/training/history','/api/training/review','/api/training/feedback','/api/training/special-feedback','/api/training/go-stop-feedback','/api/training/opening-feedback','/api/training/complete','/api/training/finalize']);
     if(!supported.has(url.pathname)||!['GET','POST'].includes(request.method))return json({ok:false,error:'NOT_FOUND'},404,responseHeaders);
     const account=await verifyIdentity(request,env,origin);
     if(!account)return json({ok:false,error:'AUTH_REQUIRED'},401,responseHeaders);
-    const id=env.TRAINING_DATA.idFromName(account.accountId);
+    const shared=env.TRAINING_DATA.get(env.TRAINING_DATA.idFromName(SHARED_INFERENCE_ID));
+    const expert=account.isExpert?
+      env.TRAINING_DATA.get(env.TRAINING_DATA.idFromName(account.accountId)):null;
+    async function syncExpertInference(){
+      const result=await expert.fetch(new Request('https://training.internal/inference'));
+      if(!result.ok)return null;
+      const data=await result.json();
+      if(Number.isSafeInteger(data.developmentModelVersion)&&data.developmentModelVersion>0){
+        const mirror=await shared.fetch(new Request('https://training.internal/shared-inference',{
+          method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)
+        }));
+        if(!mirror.ok)throw Error('Activated Training inference mirror rejected');
+      }
+      return data;
+    }
+    if(url.pathname==='/api/training/inference'){
+      if(request.method!=='GET')return json({ok:false,error:'NOT_FOUND'},404,responseHeaders);
+      if(account.isExpert){
+        try{return json(await syncExpertInference()||EMPTY_INFERENCE,200,responseHeaders);}
+        catch{return json({ok:false,error:'INFERENCE_TEMPORARILY_UNAVAILABLE'},503,responseHeaders);}
+      }
+      const result=await shared.fetch(new Request('https://training.internal/shared-inference'));
+      const headers=new Headers(result.headers);
+      Object.entries(responseHeaders).forEach(([k,v])=>headers.set(k,v));
+      return new Response(result.body,{status:result.status,headers});
+    }
+    // Non-expert development accounts may ONLY read activated inference weights.
+    // No feedback, draft models, release snapshots, history, review or completion.
+    if(!account.isExpert)return json({ok:false,error:'EXPERT_ONLY'},403,responseHeaders);
     const suffix=url.pathname.replace('/api/training','');
     const internal=new Request('https://training.internal'+suffix+url.search,{method:request.method,
       ...(request.method==='POST'?{headers:{'content-type':'application/json'},body:await request.text()}:{})});
-    const response=await env.TRAINING_DATA.get(id).fetch(internal);
+    const response=await expert.fetch(internal);
+    if(response.ok&&(['/api/training/state','/api/training/complete','/api/training/finalize'].includes(url.pathname))){
+      // Seed existing activated weights on the expert's next authenticated
+      // status read, and refresh the shared snapshot after every activation.
+      // A mirror outage must never cause a completed game to be replayed.
+      try{await syncExpertInference();}catch{}
+    }
     const headers=new Headers(response.headers);Object.entries(responseHeaders).forEach(([k,v])=>headers.set(k,v));
     return new Response(response.body,{status:response.status,headers});
   }
