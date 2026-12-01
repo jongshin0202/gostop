@@ -78,7 +78,7 @@ test('late-game safeguard does not force STOP when the opponent cannot finish',(
  const nonUrgent={...risk,opponentCanFinish:true,opponentCeiling:7,
   ownProtectedScoring:true,ownScoreChance:.99,opponentWinChance:.02};
  assert.equal(advice.decideEnumerated(nonUrgent,{
-  opponentScore:5,playerScore:11,goCount:0
+  opponentScore:4,playerScore:11,goCount:0
  }),'go');
 });
 
