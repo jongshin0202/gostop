@@ -284,7 +284,7 @@ for(const viewport of [
    const dialog=page.locator('#devOpeningReview');
    await expect(dialog).toBeVisible();
    await expect(dialog.locator('.dev-opening-review-recommendation'))
-    .not.toContainText(/Shake \\/ Bomb|흔들기 \\/ 폭탄|振り \\/ 爆弾|摇牌 \\/ 炸弹/);
+    .not.toContainText(/Shake|Bomb|흔들기|폭탄|振り|爆弾|摇牌|炸弹/);
    // All locales share the same seven legal strategy IDs and keep the
    // hidden model's existing 8-label/12-evidence schema unchanged.
    await dialog.locator('.dev-opening-review-actions button').nth(1).click();
