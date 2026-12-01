@@ -191,3 +191,26 @@ test('visible three-card stack can legitimately permit a Single transfer',()=>{
  });
  assert.equal(maximum,7,'a real four-card capture may earn one extra opponent Single');
 });
+
+test('owner empty-table 10-to-2 decision: speculative Jjok routes do not force STOP',()=>{
+ const scene={floorIds:[],opponentScore:2,playerScore:10,goCount:0,
+  remainingDeck:4,opponentWinChance:.03};
+ assert.equal(advice.emptyFloorLowThreatGo(scene),true);
+ assert.match(advice.emptyFloorReason('en'),/^GO\./);
+ assert.doesNotMatch(advice.emptyFloorReason('en'),/cannot reach 7|maximum 10/);
+ for(const language of ['en','ko','es','fr','de','ja','zh'])
+  assert.ok(advice.emptyFloorReason(language).length>20,language);
+ assert.equal(advice.emptyFloorLowThreatGo({...scene,opponentScore:5}),false);
+ assert.equal(advice.emptyFloorLowThreatGo({...scene,remainingDeck:0}),false);
+ assert.equal(advice.emptyFloorLowThreatGo({...scene,floorIds:['m4-4']}),false);
+ assert.equal(advice.emptyFloorLowThreatGo({...scene,opponentWinChance:.35}),false);
+});
+test('owner 7-to-5 decision: opponent can reach 7 before our projected turn so bank',()=>{
+ const risk={opponentCanFinish:true,opponentCeiling:7,opponentWinChance:.28,
+  ownCanScore:true,ownProtectedScoring:true,ownScoreChance:.99};
+ assert.equal(advice.decideEnumerated(risk,{opponentScore:5,playerScore:7,goCount:0}),'stop');
+ assert.match(advice.nearWinBankReason('en',5,7),/^STOP/);
+ assert.equal(advice.decideEnumerated({...risk,opponentCanFinish:false},
+  {opponentScore:5,playerScore:7,goCount:0}),'go');
+ assert.equal(advice.decideEnumerated(risk,{opponentScore:4,playerScore:7,goCount:0}),'go');
+});
