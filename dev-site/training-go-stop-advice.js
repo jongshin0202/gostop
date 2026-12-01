@@ -383,7 +383,7 @@ function adjust(){
  const emptyFloorGo=emptyFloorLowThreatGo({
   floorIds:snapshot.floorIds,opponentScore:context.opponentScore,
   playerScore:context.playerScore,goCount:context.goCount,
-  remainingDeck:Number(String($('deckCount')?.textContent||$('deckCountTop')?.textContent||'').match(/\\d+/)?.[0]||0),
+  remainingDeck:Number(String($('deckCount')?.textContent||$('deckCountTop')?.textContent||'').match(/\d+/)?.[0]||0),
   opponentWinChance:enumerated?.opponentWinChance
  });
  const fromEnumerated=emptyFloorGo?'go':decideEnumerated(enumerated,{
