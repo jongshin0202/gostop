@@ -60,7 +60,7 @@ test('11-6 late-game risk: STOP banks points even when estimated own scoring cha
   opponentScore:6,playerScore:11,goCount:0
  }),'stop','computer acts before the hypothetical next capture');
  const explanation=advice.nearWinBankReason('en',6,11);
- assert.match(explanation,/^STOP\\. The computer has 6 points/);
+ assert.ok(explanation.startsWith('STOP. The computer has 6 points'));
  assert.match(explanation,/reach 7 on its next turn/);
  assert.match(explanation,/Secure your 11 points/);
  for(const locale of ['en','ko','es','fr','de','ja','zh']){
