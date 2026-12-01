@@ -141,7 +141,7 @@ function enumerateTurn({deck=[],floorIds=[],actingCapturedIds=[],otherCapturedId
 }
 function assessTwoSides({deck=[],floorIds=[],ownHandIds=[],ownCapturedIds=[],
  opponentCapturedIds=[],opponentHandSize=0,opponentScore=0,ownScore=0,
- scorePlayer=null,threshold=7,ownBombMonths=null,sequence=false}={}){
+ scorePlayer=null,threshold=7,ownBombMonths=null,sequence=false,settlement=null}={}){
  if(!Array.isArray(deck)||!deck.length||typeof scorePlayer!=='function')return null;
  const byId=new Map(deck.map(c=>[c.id,c]));
  const publicSet=new Set([...floorIds,...ownHandIds,...ownCapturedIds,...opponentCapturedIds]);
@@ -164,21 +164,62 @@ function assessTwoSides({deck=[],floorIds=[],ownHandIds=[],ownCapturedIds=[],
  // modeled Single transfer cannot erase the gain. Shares are scenario counts,
  // not calibrated probabilities; speculative future draws are not guaranteed.
  let examined=0,surviving=0,protectedGain=0;
+ let stopValue=null,bankNet=0,bankResolved=0,bankWins=0,bankLosses=0;
+ const bank=settlement&&typeof settlement.calculate==='function'?settlement:null;
+ const settle=(winner,loser)=>{
+  if(!bank)return null;
+  try{
+   const value=bank.calculate({winner,loser,nagariCarryPower:bank.nagariCarryPower||0})?.total;
+   return Number.isFinite(value)?value:null;
+  }catch(_){return null;}
+ };
+ const bestMode=(player,cards)=>{
+  const asAnimal=scored(scorePlayer,cards,'animal'),asPi=scored(scorePlayer,cards,'pi');
+  return {...player,captured:cards,gukjinMode:asPi>asAnimal?'pi':asAnimal>asPi?'animal':player.gukjinMode||'animal'};
+ };
+ if(bank)stopValue=settle(bank.own,bank.opponent);
+ const opponentCaptured=bank?distinctCards(opponentCapturedIds,byId):[];
+ const recordBank=(value,won)=>{
+  if(!Number.isFinite(value))return;
+  bankResolved++;bankNet+=value;if(won)bankWins++;else bankLosses++;
+ };
  const stealable=captured.filter(hasPi).sort((a,b)=>
   Number(!!b.flags?.includes('doublePi')||!!b.flags?.includes('switchPi'))-
   Number(!!a.flags?.includes('doublePi')||!!a.flags?.includes('switchPi'))||a.id.localeCompare(b.id));
  const assessOutcome=sequence?out=>{
   examined++;
-  if(out.after>=threshold||!protectedPairs.length)return;
-  const remaining=new Set(out.remainingFloor.map(c=>c.id));
-  const lost=new Set(stealable.slice(0,out.transfer).map(c=>c.id));
+  const stolen=stealable.slice(0,out.transfer),lost=new Set(stolen.map(c=>c.id));
   const retained=captured.filter(c=>!lost.has(c.id));
-  let gain=0;
+  // Bank comparison is deliberately conditional: unknown draws and later
+  // turns are not treated as wins. Model the opponent banking a winning
+  // outcome and the computer banking its surviving protected scoring pair.
+  // The branches are equally weighted candidate routes, NOT observed odds.
+  const nextOpponent=bank?bestMode(bank.opponent,[...opponentCaptured,...out.capture,...stolen]):null;
+  const nextOwn=bank?bestMode({...bank.own,go:(bank.own.go||0)+1,lastGoScore:ownScore},retained):null;
+  if(out.after>=threshold){
+   if(bank&&scorePlayer(nextOpponent).total>=threshold){
+    const loss=settle(nextOpponent,nextOwn);if(loss!==null)recordBank(-loss,false);
+   }
+   return;
+  }
+  if(!protectedPairs.length)return;
+  const remaining=new Set(out.remainingFloor.map(c=>c.id));
+  let gain=0,bestBank=null;
   for(const pair of protectedPairs){
    if(!pair.bundle.every(c=>remaining.has(c.id)))continue;
-   gain=Math.max(gain,scoreBest(scorePlayer,[...retained,pair.handCard,...pair.bundle])-base);
+   const nextCards=[...retained,pair.handCard,...pair.bundle];
+   const added=scoreBest(scorePlayer,nextCards)-base;
+   gain=Math.max(gain,added);
+   if(bank&&added>0){
+    const winner=bestMode(nextOwn,nextCards);
+    if(scorePlayer(winner).total>ownScore){
+     const payout=settle(winner,nextOpponent);
+     if(payout!==null)bestBank=Math.max(bestBank??0,payout);
+    }
+   }
   }
   if(gain>0){surviving++;protectedGain=Math.max(protectedGain,gain);}
+  if(bestBank!==null)recordBank(bestBank,true);
  }:null;
  const enemy=enumerateTurn({deck,floorIds,actingCapturedIds:opponentCapturedIds,
   otherCapturedIds:ownCapturedIds,knownHandIds:ownHandIds,actingHandSize:opponentHandSize,
@@ -188,7 +229,16 @@ function assessTwoSides({deck=[],floorIds=[],ownHandIds=[],ownCapturedIds=[],
   knownHandIds:ownHandIds,currentScore:ownScore,scorePlayer,threshold:ownScore+1,
   eligibleBombMonths:ownBombMonths});
  if(!enemy||!self)return null;
- const sequential=sequence?{examined,surviving,protectedScoreShare:examined?surviving/examined:0,protectedGain}:null;
+ const bankComparison=bank&&stopValue!==null?{
+  stopValue,modeledBranches:bankResolved,unresolvedBranches:examined-bankResolved,
+  winningBranches:bankWins,losingBranches:bankLosses,
+  // Only compare to STOP if every enumerated branch resolved within the model.
+  complete:examined>0&&bankResolved===examined,
+  scenarioNet:examined>0&&bankResolved===examined?bankNet/examined:null,
+  resolvedBranchNet:bankResolved?bankNet/bankResolved:null,
+  basis:'equally weighted conditional routes; not a calibrated probability or full-game forecast'
+ }:null;
+ const sequential=sequence?{examined,surviving,protectedScoreShare:examined?surviving/examined:0,protectedGain,bankComparison}:null;
  return Object.freeze({opponentCeiling:enemy.ceiling,
   opponentCanFinish:enemy.possibleFinish,
   opponentWinChance:enemy.estimatedFinishChance,

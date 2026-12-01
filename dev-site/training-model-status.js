@@ -33,6 +33,18 @@ $('check').addEventListener('click',async()=>{
    ' Sign into the authorized Training account on this exact development domain and try again.';
  }finally{$('check').disabled=false;}
 });
+$('downloadDiagnostics').addEventListener('click',()=>{
+ const read=(key,max)=>{try{const rows=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(rows)?rows.slice(-max):[];}catch(_){return [];}};
+ const report={schema:'gostop-dev-diagnostics/v1',exportedAt:new Date().toISOString(),
+  goStop:read('gostop-dev-go-decision-trace-v1',50),presentation:read('gostop-dev-presentation-trace-v1',100)};
+ if(!report.goStop.length&&!report.presentation.length){
+  $('diagnosticsNote').textContent='No diagnostic events on this device yet.';return;
+ }
+ const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)+'\n'],{type:'application/json'}));
+ const a=document.createElement('a');a.href=url;a.download='gostop-dev-diagnostics.json';
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ $('diagnosticsNote').textContent='Diagnostic export created.';
+});
 $('download').addEventListener('click',()=>{
  if(!release)return;
  const blob=new Blob([JSON.stringify(release,null,2)+'\n'],{type:'application/json'});
