@@ -191,3 +191,21 @@ test('visible three-card stack can legitimately permit a Single transfer',()=>{
  });
  assert.equal(maximum,7,'a real four-card capture may earn one extra opponent Single');
 });
+
+test('owner empty-floor 10-to-2 decision: low modeled opponent special-route chance favors GO',()=>{
+ const risk={opponentCanFinish:true,opponentCeiling:10,opponentWinChance:.07,
+  ownCanScore:false,ownScoreChance:0,ownProtectedScoring:false};
+ const context={opponentScore:2,playerScore:10,goCount:0,
+  floorCount:0,remainingDeck:4,remainingHand:2};
+ assert.equal(advice.decideEnumerated(risk,context),'go');
+ const explanation=advice.emptyFloorLowThreatReason('en',2);
+ assert.match(explanation,/^GO\. The table is empty and the computer has 2 points/);
+ assert.match(explanation,/special play-and-draw/);
+ assert.doesNotMatch(explanation,/cannot score|no way|impossible/i);
+ for(const locale of ['ko','es','fr','de','ja','zh'])
+  assert.ok(advice.emptyFloorLowThreatReason(locale,2).includes('2'),locale);
+ assert.equal(advice.decideEnumerated({...risk,opponentWinChance:.5},context),'stop');
+ assert.equal(advice.decideEnumerated(risk,{...context,opponentScore:6}),'stop');
+ assert.equal(advice.decideEnumerated(risk,{...context,floorCount:1}),'stop');
+ assert.equal(advice.decideEnumerated(risk,{...context,remainingDeck:0}),'stop');
+});
