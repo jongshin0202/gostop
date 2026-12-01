@@ -313,11 +313,23 @@ function saferDiscardOverride(currentHandId,currentFloorId){
 
 function reset(){
  restoreBombHalos();
+ hand.querySelectorAll('.dev-training-bomb-group').forEach(el=>el.classList.remove('dev-training-bomb-group'));
  lock=null;
  document.documentElement.classList.remove(SCOPE);
 }
 function sync(){
- if(!trainingActive){reset();return;}
+ if(!trainingActive){bombTransition=null;reset();return;}
+ // Suspend ordinary Training hints throughout committed Bomb resolution.
+ // The turn phase is from PUBLIC turn-chip classes, not hidden game state.
+ if(bombTransition){
+  if(document.querySelector('.cpu-chip.active-turn'))bombTransition.cpuObserved=true;
+  if(bombTransition.cpuObserved&&document.querySelector('.human-chip.active-turn'))
+   bombTransition=null;
+  else{
+   if(!specialIsOpen()&&!panel.hidden)panel.hidden=true;
+   reset();return;
+  }
+ }
  if(specialIsOpen()){
   if(lock){reset();suppressed=true;}
   return;
@@ -357,7 +369,8 @@ function sync(){
   const originalText=globalThis.GoStopDevTrainingCardLabels?.sanitize?.(sourceText)||
    sourceText;
   if(originalText){
-   const corrective=bombBlankOverride(recommendedFloor?.dataset.cardId||null,originalTitle)||
+   const corrective=bombReadyOverride(recommendation.dataset.cardId)||
+    bombBlankOverride(recommendedFloor?.dataset.cardId||null,originalTitle)||
     reservedPileOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null)||
     shakenOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null)||
     familyCaptureOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null)||
@@ -366,7 +379,7 @@ function sync(){
     modelOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null);
    lock={handSignature:sig,floorSignature:tableSig,hand:corrective?.handId||recommendation.dataset.cardId,
     floor:corrective?.floorId||recommendedFloor?.dataset.cardId||null,
-    title:originalTitle,text:corrective?.text||originalText,ppeokOverride:!!corrective?.stackCardIds,shakenOverride:!!(corrective&&!corrective.stackCardIds&&!corrective.riskOverride&&!corrective.blankOverride&&!corrective.familyPriority&&!corrective.safeTwoPriority&&!corrective.modelPriority),riskOverride:!!corrective?.riskOverride,blankOverride:!!corrective?.blankOverride,familyPriority:!!corrective?.familyPriority,safeTwoPriority:!!corrective?.safeTwoPriority,modelPriority:!!corrective?.modelPriority};
+    title:originalTitle,text:corrective?.text||originalText,ppeokOverride:!!corrective?.stackCardIds,shakenOverride:!!(corrective&&!corrective.stackCardIds&&!corrective.riskOverride&&!corrective.blankOverride&&!corrective.familyPriority&&!corrective.safeTwoPriority&&!corrective.modelPriority&&!corrective.bombPriority),riskOverride:!!corrective?.riskOverride,blankOverride:!!corrective?.blankOverride,familyPriority:!!corrective?.familyPriority,safeTwoPriority:!!corrective?.safeTwoPriority,modelPriority:!!corrective?.modelPriority,bombPriority:!!corrective?.bombPriority,bombIds:corrective?.bombIds||[]};
    document.documentElement.classList.add(SCOPE);
   }
  }
@@ -398,16 +411,37 @@ function sync(){
  floor.querySelectorAll('.floor-card.training-recommended[data-card-id]').forEach(el=>{
   if(el.dataset.cardId!==lock.floor)el.classList.remove('training-recommended');
  });
+ for(const el of hand.querySelectorAll('.hand-card[data-card-id]')){
+  const member=!!lock.bombPriority&&lock.bombIds.includes(el.dataset.cardId);
+  if(el.classList.contains('dev-training-bomb-group')!==member)
+   el.classList.toggle('dev-training-bomb-group',member);
+ }
  syncBombHalos(recommendedHand);
  if(lock.floor){
   const recommendedFloor=floor.querySelector('.floor-card[data-card-id="'+lock.floor+'"]');
   if(recommendedFloor&&!recommendedFloor.classList.contains('training-recommended'))recommendedFloor.classList.add('training-recommended');
  }
 }
+function markBombTransition(cardId){
+ if(trainingActive&&lock?.bombPriority&&lock.bombIds?.includes(cardId))
+  bombTransition={cpuObserved:false};
+}
+document.addEventListener('gostop-hand-activate',event=>{
+ markBombTransition(event.detail?.cardId);
+},{capture:true});
+document.addEventListener('click',event=>{
+ const card=event.target?.closest?.('#playerHand .hand-card[data-card-id]');
+ if(card&&!card.disabled)markBombTransition(card.dataset.cardId);
+},{capture:true});
+document.addEventListener('gostop-hand-reset',()=>{
+ bombTransition=null;reset();suppressed=false;
+});
 const observer=new MutationObserver(sync);
 observer.observe(hand,{subtree:true,childList:true,attributes:true,attributeFilter:['class','data-card-id','disabled']});
 observer.observe(floor,{subtree:true,childList:true,attributes:true,attributeFilter:['class','data-card-id']});
 observer.observe(panel,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','class','style']});
+for(const marker of document.querySelectorAll('.human-chip,.cpu-chip'))
+ observer.observe(marker,{attributes:true,attributeFilter:['class']});
 document.addEventListener('click',event=>{
  const target=event.target;
  if(target?.closest?.('#trainingModeBtn')){
@@ -422,6 +456,7 @@ document.addEventListener('click',event=>{
 Object.defineProperty(globalThis,'GoStopTrainingRecommendationDev',{value:Object.freeze({
  getStatus:()=>({active:trainingActive,locked:!!lock,
   hand:lock?.blankOverride?null:lock?.hand||null,floor:lock?.floor||null,
+  bombPriority:!!lock?.bombPriority,bombIds:lock?.bombIds||[],bombTransition:!!bombTransition,
   text:lock?.text||null,ppeokOverride:!!lock?.ppeokOverride,riskOverride:!!lock?.riskOverride,bombBlankOverride:!!lock?.blankOverride,familyPriority:!!lock?.familyPriority,safeTwoPriority:!!lock?.safeTwoPriority,modelPriority:!!lock?.modelPriority}), // diagnostic only, not local persistence
 }),configurable:true});
 })();
