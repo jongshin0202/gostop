@@ -48,7 +48,9 @@ test('real opponent ten-Singles route is explained with matching card and exact 
  expect(status.riskOverride).toBe(true);
  expect(status.hand).toBe('m3-4');
  const coach=page.locator('#trainingCoachText');
- await expect(coach).toContainText('Discard Cherry Single instead');
+ await expect(coach).toContainText('Discard Cherry Single.');
+ await expect(coach).toContainText('The only possible matching card is Cherry Bright');
+ await expect(coach).toContainText('would not give the computer an immediate point');
  await expect(coach).toContainText('If the computer has Iris Single');
  await expect(coach).toContainText('10 effective Singles for 1 point');
  await expect(coach).not.toContainText('1 immediate points');

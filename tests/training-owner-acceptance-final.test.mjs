@@ -1,0 +1,91 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url);
+const engine=require('../game-engine.js');
+const logic=require('../dev-site/training-advice-logic.js');
+const deck=engine.masterDeck;
+const score=engine.scorePlayer;
+
+test('Iris Bomb: three cards in hand and fourth on floor form ONE action, not an Iris discard',()=>{
+ const state={hand:['m5-1','m5-2','m5-3','m4-4'],
+  floor:['m5-4','m4-2'],humanCaptured:[],computerCaptured:[]};
+ const group=logic.trainingBombReadyGroups(state,deck);
+ assert.equal(group.length,1);
+ assert.equal(group[0].month,5);
+ assert.deepEqual(new Set(group[0].handIds),new Set(['m5-1','m5-2','m5-3']));
+ assert.equal(group[0].floorId,'m5-4');
+ const copy=logic.trainingBombReadyReason(5,'en');
+ assert.match(copy,/^BOMB!/);
+ assert.match(copy,/any of your three Iris cards/);
+ assert.match(copy,/all four Iris cards/);
+ assert.match(copy,/two blank turns/);
+ assert.doesNotMatch(copy,/Discard Iris|Play Iris Plain Stripe onto Iris Single/);
+ for(const locale of ['en','ko','es','fr','de','ja','zh'])
+  assert.ok(logic.trainingBombReadyReason(5,locale).length>25,locale);
+ assert.deepEqual(logic.trainingBombReadyGroups({...state,hand:['m5-1','m5-2']},deck),[]);
+ assert.deepEqual(logic.trainingBombReadyGroups({...state,floor:['m4-2']},deck),[]);
+ assert.deepEqual(logic.trainingBombReadyGroups(state,deck.filter(c=>c.id!=='m5-4')),[]);
+});
+
+test('Cherry Bright: take the only matching table card before opponent can take it',()=>{
+ const state={hand:['m3-1','m3-4','m4-4'],floor:['m3-3','m8-3'],
+  humanCaptured:[],computerCaptured:[]};
+ const reason=logic.familyPairTimingReason('m3-1','m3-3',state,deck,score,
+  'en','Cherry Bright','Cherry Single');
+ assert.match(reason,/Play Cherry Bright onto Cherry Single/);
+ assert.match(reason,/two Cherry cards/);
+ assert.match(reason,/computer could take the table card first/);
+ assert.match(reason,/discard a Cherry card without a capture/);
+ for(const locale of ['en','ko','es','fr','de','ja','zh'])
+  assert.ok(logic.familyPairTimingReason('m3-1','m3-3',state,deck,score,
+   locale,'Cherry Bright','Cherry Single')?.length>25,locale);
+ assert.equal(logic.familyPairTimingReason('m3-1','m3-3',
+  {...state,hand:['m3-1','m4-4']},deck,score),null);
+ assert.equal(logic.familyPairTimingReason('m3-1','m3-3',
+  {...state,humanCaptured:['m3-2']},deck,score),null,
+  'never claim opponent can take the family if fourth card already captured');
+ assert.equal(logic.familyPairTimingReason('m3-1','m3-3',
+  {...state,floor:['m3-3','m3-2']},deck,score),null);
+});
+
+test('safe Cherry discard: name Cherry Red Stripe match AND conditional Willow 5-Picture threat',()=>{
+ const state={
+  hand:['m3-3','m12-2','m1-2'],floor:['m8-4'],
+  humanCaptured:['m3-1','m3-4','m12-1','m12-3'],
+  computerCaptured:['m2-1','m4-1','m6-1','m8-2']
+ };
+ const ranked=logic.safestDiscard(state,deck,score);
+ assert.equal(ranked?.choice?.cardId,'m3-3');
+ const willow=logic.discardDanger('m12-2',state,deck,score);
+ assert.equal(willow.evidence?.matchingId,'m12-4');
+ assert.equal(willow.evidence?.category,'pictures');
+ assert.equal(willow.evidence?.afterCount,5);
+ assert.equal(willow.maximumGain,1);
+ const names={
+  'm3-3':'Cherry Single','m3-2':'Cherry Red Stripe',
+  'm12-2':'Willow Picture','m12-4':'Willow 2x Single',
+  'm1-2':'Pine Red Stripe'
+ };
+ const copy=logic.safestDiscardExplanation(state,deck,score,'en',id=>names[id]||id);
+ assert.match(copy,/Discard Cherry Single/);
+ assert.match(copy,/Cherry Red Stripe/);
+ assert.match(copy,/would not give the computer an immediate point/);
+ assert.match(copy,/Do not discard Willow Picture/);
+ assert.match(copy,/If the computer has Willow 2x Single/);
+ assert.match(copy,/5 Pictures for 1 point/);
+ for(const locale of ['ko','es','fr','de','ja','zh'])
+  assert.ok(logic.safestDiscardExplanation(state,deck,score,locale,id=>names[id]||id),locale);
+});
+
+test('No-capture reasoning is grounded and never invents a hidden matching card or score',()=>{
+ const state={hand:['m3-3','m12-2'],floor:['m8-4'],
+  humanCaptured:['m3-1','m3-2','m3-4','m12-1','m12-3','m12-4'],
+  computerCaptured:['m2-1','m4-1','m6-1','m8-2']};
+ const copy=logic.safestDiscardExplanation(state,deck,score,'en',id=>id);
+ assert.ok(copy);
+ assert.doesNotMatch(copy,/only possible matching card is/);
+ assert.doesNotMatch(copy,/If the computer has/);
+ const dangerous={...state,hand:['m12-2'],humanCaptured:['m3-1','m3-2','m3-4','m12-1','m12-3']};
+ assert.ok(logic.safestDiscardExplanation(dangerous,deck,score,'en',id=>id));
+});

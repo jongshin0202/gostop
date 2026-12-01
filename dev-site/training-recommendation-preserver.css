@@ -27,3 +27,11 @@
  /* Prevent the old gold box-shadow from lingering during its native transition. */
  transition:transform .16s ease!important;
 }
+
+/* Bomb is one legal THREE-hand-card action. Show every member, while native
+ * input still accepts any of them. The same class is removed on lock reset. */
+.dev-training-recommendation-lock #playerHand .hand-card.dev-training-bomb-group{
+ outline:3px solid #f1c75a!important;
+ outline-offset:3px!important;
+ box-shadow:0 0 0 5px rgba(241,199,90,.24),0 0 19px rgba(241,199,90,.64)!important;
+}

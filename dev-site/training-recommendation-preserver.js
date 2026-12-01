@@ -17,7 +17,7 @@ const safeTwo=globalThis.GoStopDevTrainingSafeTwoTable;
 const modelInference=globalThis.GoStopDevTrainingModelInference;
 if(!panel||!title||!text||!hand||!floor)return;
 const SCOPE='dev-training-recommendation-lock';
-let trainingActive=false,lock=null,suppressed=false,blankDismissedAt=null;
+let trainingActive=false,lock=null,suppressed=false,blankDismissedAt=null,bombTransition=null;
 const BLANK_TITLES=Object.freeze({
  en:'RECOMMENDED MOVE',ko:'추천 수',es:'JUGADA RECOMENDADA',fr:'COUP CONSEILLÉ',
  de:'EMPFOHLENER ZUG',ja:'おすすめの一手',zh:'推荐出牌'
@@ -40,6 +40,7 @@ function restoreBombHalos(){
  for(const el of mutedBombHalos.keys())restoreBombHalo(el);
 }
 function syncBombHalos(recommendedHand){
+ if(lock?.bombPriority){restoreBombHalos();return;}
  for(const [el] of mutedBombHalos){
   if(el===recommendedHand||!el.isConnected||!el.classList.contains('armed-bomb-card'))
    restoreBombHalo(el);
@@ -150,6 +151,24 @@ function shakenOverride(currentHandId,currentFloorId){
  return {...choice,text:(shakenCopy[lang]||shakenCopy.en)(name)};
 }
 
+
+function bombReadyOverride(currentHandId){
+ const logic=globalThis.GoStopDevTrainingAdviceLogic;
+ const deck=globalThis.GoStopEngine?.masterDeck||[];
+ const ready=logic?.trainingBombReadyGroups?.({
+  hand:cardIds('#playerHand .hand-card[data-card-id]'),
+  floor:cardIds('#floor .floor-card[data-card-id]')
+ },deck)||[];
+ if(!ready.length)return null;
+ const group=ready.find(item=>item.handIds.includes(currentHandId))||ready[0];
+ if(!group||!group.handIds.every(id=>hand.querySelector('.hand-card[data-card-id="'+id+'"]'))||
+   !floor.querySelector('.floor-card[data-card-id="'+group.floorId+'"]'))return null;
+ const lang=document.documentElement.lang||'en';
+ const explanation=logic.trainingBombReadyReason(group.month,lang);
+ if(!explanation)return null;
+ return {handId:group.handIds.includes(currentHandId)?currentHandId:group.handIds[0],
+  floorId:group.floorId,bombIds:group.handIds,bombPriority:true,text:explanation};
+}
 function bombBlankOverride(currentFloorId,originalTitle){
  if(currentFloorId||!/^(Recommended Move|추천 수|Jugada recomendada|Coup conseillé|Empfohlener Zug|おすすめの一手|推荐出牌)$/i.test(originalTitle))return null;
  const available=[...hand.querySelectorAll('.blank-turn-card:not(:disabled)')];
@@ -190,7 +209,10 @@ function familyCaptureOverride(currentHandId,currentFloorId){
  const point=logic?.immediateStripePointReason?.(picked.handId,picked.floorId,visible,
   deck,globalThis.GoStopEngine?.scorePlayer,lang,
   cardLabel(picked.handId),cardLabel(picked.floorId));
- return {...picked,familyPriority:true,text:point||
+ const timing=logic?.familyPairTimingReason?.(picked.handId,picked.floorId,visible,
+  deck,globalThis.GoStopEngine?.scorePlayer,lang,
+  cardLabel(picked.handId),cardLabel(picked.floorId));
+ return {...picked,familyPriority:true,text:point||timing||
   (familyCopy[lang]||familyCopy.en)(cardLabel(picked.handId),cardLabel(picked.floorId))};
 }
 function safeTwoTableOverride(currentHandId,currentFloorId){
@@ -277,15 +299,13 @@ function saferDiscardOverride(currentHandId,currentFloorId){
  };
  const ranked=logic.safestDiscard(visible,deck,engine.scorePlayer);
  const best=ranked?.choice,original=logic.discardDanger?.(currentHandId,visible,deck,engine.scorePlayer);
- if(!best||!original||!original.evidence||best.cardId===currentHandId||
-   best.maximumGain>=original.maximumGain)return null;
- const lang=document.documentElement.lang||'en';
- const label=cardLabel;
- const copy=logic.riskyDiscardCopy(label(best.cardId),label(currentHandId),original,
-  lang,label(original.evidence.matchingId));
+ if(!best||!original)return null;
+ // Only change card selection when its actual opponent scoring risk is lower.
+ // A tie in risk is not grounds to replace the native strategy.
+ if(best.cardId!==currentHandId&&best.maximumGain>=original.maximumGain)return null;
+ const lang=document.documentElement.lang||'en',label=cardLabel;
+ const copy=logic.safestDiscardExplanation?.(visible,deck,engine.scorePlayer,lang,label);
  if(!copy)return null;
- // Only describe a recoverable discard when all four family cards are
- // visibly accounted for. Never infer a guarantee from hidden opponent cards.
  const secured=logic.lockedDiscardReason?.(best.cardId,visible,deck,lang,label(best.cardId));
  return {handId:best.cardId,floorId:null,riskOverride:true,
   text:secured?copy+' '+secured:copy};
@@ -293,11 +313,23 @@ function saferDiscardOverride(currentHandId,currentFloorId){
 
 function reset(){
  restoreBombHalos();
+ hand.querySelectorAll('.dev-training-bomb-group').forEach(el=>el.classList.remove('dev-training-bomb-group'));
  lock=null;
  document.documentElement.classList.remove(SCOPE);
 }
 function sync(){
- if(!trainingActive){reset();return;}
+ if(!trainingActive){bombTransition=null;reset();return;}
+ // Suspend ordinary Training hints throughout committed Bomb resolution.
+ // The turn phase is from PUBLIC turn-chip classes, not hidden game state.
+ if(bombTransition){
+  if(document.querySelector('.cpu-chip.active-turn'))bombTransition.cpuObserved=true;
+  if(bombTransition.cpuObserved&&document.querySelector('.human-chip.active-turn'))
+   bombTransition=null;
+  else{
+   if(!specialIsOpen()&&!panel.hidden)panel.hidden=true;
+   reset();return;
+  }
+ }
  if(specialIsOpen()){
   if(lock){reset();suppressed=true;}
   return;
@@ -337,7 +369,8 @@ function sync(){
   const originalText=globalThis.GoStopDevTrainingCardLabels?.sanitize?.(sourceText)||
    sourceText;
   if(originalText){
-   const corrective=bombBlankOverride(recommendedFloor?.dataset.cardId||null,originalTitle)||
+   const corrective=bombReadyOverride(recommendation.dataset.cardId)||
+    bombBlankOverride(recommendedFloor?.dataset.cardId||null,originalTitle)||
     reservedPileOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null)||
     shakenOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null)||
     familyCaptureOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null)||
@@ -346,7 +379,7 @@ function sync(){
     modelOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null);
    lock={handSignature:sig,floorSignature:tableSig,hand:corrective?.handId||recommendation.dataset.cardId,
     floor:corrective?.floorId||recommendedFloor?.dataset.cardId||null,
-    title:originalTitle,text:corrective?.text||originalText,ppeokOverride:!!corrective?.stackCardIds,shakenOverride:!!(corrective&&!corrective.stackCardIds&&!corrective.riskOverride&&!corrective.blankOverride&&!corrective.familyPriority&&!corrective.safeTwoPriority&&!corrective.modelPriority),riskOverride:!!corrective?.riskOverride,blankOverride:!!corrective?.blankOverride,familyPriority:!!corrective?.familyPriority,safeTwoPriority:!!corrective?.safeTwoPriority,modelPriority:!!corrective?.modelPriority};
+    title:originalTitle,text:corrective?.text||originalText,ppeokOverride:!!corrective?.stackCardIds,shakenOverride:!!(corrective&&!corrective.stackCardIds&&!corrective.riskOverride&&!corrective.blankOverride&&!corrective.familyPriority&&!corrective.safeTwoPriority&&!corrective.modelPriority&&!corrective.bombPriority),riskOverride:!!corrective?.riskOverride,blankOverride:!!corrective?.blankOverride,familyPriority:!!corrective?.familyPriority,safeTwoPriority:!!corrective?.safeTwoPriority,modelPriority:!!corrective?.modelPriority,bombPriority:!!corrective?.bombPriority,bombIds:corrective?.bombIds||[]};
    document.documentElement.classList.add(SCOPE);
   }
  }
@@ -378,16 +411,59 @@ function sync(){
  floor.querySelectorAll('.floor-card.training-recommended[data-card-id]').forEach(el=>{
   if(el.dataset.cardId!==lock.floor)el.classList.remove('training-recommended');
  });
+ for(const el of hand.querySelectorAll('.hand-card[data-card-id]')){
+  const member=!!lock.bombPriority&&lock.bombIds.includes(el.dataset.cardId);
+  if(el.classList.contains('dev-training-bomb-group')!==member)
+   el.classList.toggle('dev-training-bomb-group',member);
+ }
  syncBombHalos(recommendedHand);
  if(lock.floor){
   const recommendedFloor=floor.querySelector('.floor-card[data-card-id="'+lock.floor+'"]');
   if(recommendedFloor&&!recommendedFloor.classList.contains('training-recommended'))recommendedFloor.classList.add('training-recommended');
  }
 }
+function markBombTransition(cardId){
+ if(trainingActive&&lock?.bombPriority&&lock.bombIds?.includes(cardId)){
+  bombTransition={cpuObserved:false};
+  queueMicrotask(sync);
+ }
+}
+document.addEventListener('gostop-hand-activate',event=>{
+ markBombTransition(event.detail?.cardId);
+},{capture:true});
+document.addEventListener('click',event=>{
+ // On phones the first tap selects/previews a card rather than playing it.
+ // Only desktop mouse/keyboard commits here; mobile flick/double-tap commits
+ // arrive through gostop-hand-activate above.
+ const coarse=globalThis.matchMedia?.('(pointer:coarse)')?.matches===true;
+ const touch=event.pointerType==='touch'||event.pointerType==='pen';
+ const card=event.target?.closest?.('#playerHand .hand-card[data-card-id]');
+ if(card&&!card.disabled&&!coarse&&!touch)markBombTransition(card.dataset.cardId);
+},{capture:true});
+// A Bomb can also be confirmed from the native special-decision dialog,
+// without a subsequent hand-card click. Detect ONLY the publicly visible
+// 3-hand/1-floor Bomb state so "Keep for Bomb" cannot suppress normal play.
+document.addEventListener('click',event=>{
+ const confirm=event.target?.closest?.('#bombBtn,#keepSecretBtn');
+ if(!trainingActive||!confirm)return;
+ if(confirm.id==='bombBtn'&&!document.querySelector('#bombDialog[open]'))return;
+ if(confirm.id==='keepSecretBtn'&&!document.querySelector('#shakeDialog[open]'))return;
+ const logic=globalThis.GoStopDevTrainingAdviceLogic;
+ const ready=logic?.trainingBombReadyGroups?.({
+  hand:cardIds('#playerHand .hand-card[data-card-id]'),
+  floor:cardIds('#floor .floor-card[data-card-id]')
+ },globalThis.GoStopEngine?.masterDeck||[])||[];
+ if(ready.length){bombTransition={cpuObserved:false};queueMicrotask(sync);}
+},{capture:true});
+document.addEventListener('gostop-hand-reset',()=>{
+ bombTransition=null;reset();suppressed=false;
+});
 const observer=new MutationObserver(sync);
 observer.observe(hand,{subtree:true,childList:true,attributes:true,attributeFilter:['class','data-card-id','disabled']});
 observer.observe(floor,{subtree:true,childList:true,attributes:true,attributeFilter:['class','data-card-id']});
 observer.observe(panel,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','class','style']});
+for(const marker of document.querySelectorAll('.human-chip,.cpu-chip'))
+ observer.observe(marker,{attributes:true,attributeFilter:['class']});
 document.addEventListener('click',event=>{
  const target=event.target;
  if(target?.closest?.('#trainingModeBtn')){
@@ -402,6 +478,7 @@ document.addEventListener('click',event=>{
 Object.defineProperty(globalThis,'GoStopTrainingRecommendationDev',{value:Object.freeze({
  getStatus:()=>({active:trainingActive,locked:!!lock,
   hand:lock?.blankOverride?null:lock?.hand||null,floor:lock?.floor||null,
+  bombPriority:!!lock?.bombPriority,bombIds:lock?.bombIds||[],bombTransition:!!bombTransition,
   text:lock?.text||null,ppeokOverride:!!lock?.ppeokOverride,riskOverride:!!lock?.riskOverride,bombBlankOverride:!!lock?.blankOverride,familyPriority:!!lock?.familyPriority,safeTwoPriority:!!lock?.safeTwoPriority,modelPriority:!!lock?.modelPriority}), // diagnostic only, not local persistence
 }),configurable:true});
 })();
