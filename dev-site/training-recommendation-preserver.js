@@ -423,8 +423,10 @@ function sync(){
  }
 }
 function markBombTransition(cardId){
- if(trainingActive&&lock?.bombPriority&&lock.bombIds?.includes(cardId))
+ if(trainingActive&&lock?.bombPriority&&lock.bombIds?.includes(cardId)){
   bombTransition={cpuObserved:false};
+  queueMicrotask(sync);
+ }
 }
 document.addEventListener('gostop-hand-activate',event=>{
  markBombTransition(event.detail?.cardId);
@@ -451,7 +453,7 @@ document.addEventListener('click',event=>{
   hand:cardIds('#playerHand .hand-card[data-card-id]'),
   floor:cardIds('#floor .floor-card[data-card-id]')
  },globalThis.GoStopEngine?.masterDeck||[])||[];
- if(ready.length)bombTransition={cpuObserved:false};
+ if(ready.length){bombTransition={cpuObserved:false};queueMicrotask(sync);}
 },{capture:true});
 document.addEventListener('gostop-hand-reset',()=>{
  bombTransition=null;reset();suppressed=false;
