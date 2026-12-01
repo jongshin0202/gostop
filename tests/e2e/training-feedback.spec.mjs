@@ -230,14 +230,18 @@ test('shared development-account history is visible from a different browser pag
   expect(status.examples).toBe(1);
   await context1.close();await context2.close();
 });
-test('other accounts can review a disagreement but cannot submit training data',async({page})=>{
+test('other accounts play Training normally with no expert feedback prompts or uploads',async({page})=>{
   const server=await setup(page,'other@example.com');
+  const before=await page.evaluate(()=>globalThis.__actualPlays);
   await page.locator('#alternate').click();
-  const dialog=page.locator('#trainingFeedbackDialog');
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('status')).toContainText('No feedback will be saved');
+  await expect.poll(()=>page.evaluate(()=>globalThis.__actualPlays)).toBe(before+1);
+  await page.waitForTimeout(300);
+  await expect(page.locator('#trainingFeedbackDialog')).not.toBeVisible();
+  const state=await page.evaluate(()=>globalThis.GoStopTrainingFeedbackDev.getStatus());
+  expect(state.active).toBe(true);
+  expect(state.authorized).toBe(false);
+  expect(state.enabled).toBe(false);
   expect(server.items).toHaveLength(0);
-  await dialog.getByRole('button',{name:'OK'}).click();
 });
 test('failed cloud saves do not train or claim success',async({page})=>{
   const server=fakeCloud();
@@ -391,14 +395,15 @@ test('following the special recommendation never prompts',async({page})=>{
  await page.waitForTimeout(350);
  await expect(page.locator('#trainingFeedbackDialog')).not.toBeVisible();
 });
-test('guest can see Shake/Bomb comparison without persisting unapproved feedback',async({page})=>{
+test('guest sees the normal Shake/Bomb game choice without expert feedback',async({page})=>{
  const server=await setup(page,null);
  await showSpecialChoice(page,{kind:'shake',bombReady:true});
  await page.locator('#shakeBtn').click();
- const dlg=page.locator('#trainingFeedbackDialog');
- await expect(dlg).toBeVisible();
- await expect(dlg.getByRole('status')).toContainText('No feedback will be saved');
- await dlg.getByRole('button',{name:'OK'}).click();
+ await page.waitForTimeout(350);
+ await expect(page.locator('#trainingFeedbackDialog')).not.toBeVisible();
+ const state=await page.evaluate(()=>globalThis.GoStopTrainingFeedbackDev.getStatus());
+ expect(state.authorized).toBe(false);
+ expect(state.enabled).toBe(false);
  expect(server.items).toHaveLength(0);
 });
 test('special decision observer does not operate outside Training Mode',async({page})=>{
