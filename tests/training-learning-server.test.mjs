@@ -21,17 +21,26 @@ function fixture(){
   delete:async k=>store.delete(k)
  };
  const durable=new TrainingLearningStore({storage},{});
+ const sharedStore=new Map();
+ const sharedStorage={
+  get:async k=>structuredClone(sharedStore.get(k)),
+  put:async(k,v)=>{sharedStore.set(k,structuredClone(v));},
+  delete:async k=>sharedStore.delete(k)
+ };
+ const sharedDurable=new TrainingLearningStore({storage:sharedStorage},{});
  let email='jwshin1@gmail.com';
  const env={DEV_AUTH_URL:'https://gostop-authority-dev.jwshin1.workers.dev/api/me',
    DEV_AUTH:{fetch:async()=>new Response(JSON.stringify({ok:true,account:{id:'dev-account-id-123',email}}),{status:200,headers:{'content-type':'application/json'}})},
-   TRAINING_DATA:{idFromName:name=>name,get:id=>({fetch:request=>durable.fetch(request)})}
+   TRAINING_DATA:{idFromName:name=>name,get:id=>({fetch:request=>
+    id==='gostop-development-activated-training-inference-v1'?
+     sharedDurable.fetch(request):durable.fetch(request)})}
  };
  const request=(path,{method='GET',body,origin=ORIGIN,authorization=AUTH}={})=>{
   const headers={origin,authorization};
   if(body)headers['content-type']='application/json';
   return worker.fetch(new Request('https://learning.dev'+path,{method,headers,...(body?{body:JSON.stringify(body)}:{})}),env);
  };
- return {store,request,setEmail:v=>{email=v;},restore:()=>{}};
+ return {store,sharedStore,request,setEmail:v=>{email=v;},restore:()=>{}};
 }
 test('learning Worker rejects production origins and unauthenticated requests',async()=>{
  const t=fixture();try{
@@ -40,7 +49,69 @@ test('learning Worker rejects production origins and unauthenticated requests',a
   assert.equal(denied.status,401);
   assert.equal(denied.headers.get('x-gostop-training-cadence'),'10-5');
   t.setEmail('other@example.com');
-  assert.equal((await t.request('/api/training/state')).status,401);
+  assert.equal((await t.request('/api/training/state')).status,403);
+ }finally{t.restore();}
+});
+test('GoStopper alone trains while every other authenticated development account reads only activated inference',async()=>{
+ const t=fixture();try{
+  const cardWeights=Array(16).fill(0);cardWeights[11]=0.75;
+  const draftWeights=Array(16).fill(0);draftWeights[11]=-0.75;
+  t.store.set('summary',{developmentModelVersion:5,feedbackCount:44,completedGames:75,
+   lastDevelopmentModelExamples:5});
+  t.store.set('activeCardModel',{examples:5,weights:cardWeights,
+   games:['private-expert-game-id']});
+  t.store.set('model',{examples:8,weights:draftWeights,
+   games:['private-draft-game-id']});
+  // The expert's authenticated state read seeds the private shared snapshot.
+  const expert=await(await t.request('/api/training/state')).json();
+  assert.equal(expert.model.examples,8);
+  assert.equal(t.sharedStore.get('sharedInference')?.developmentModelVersion,5);
+  t.setEmail('ordinary-player@example.com');
+  assert.equal((await t.request('/api/training/state')).status,403);
+  assert.equal((await t.request('/api/training/release-snapshot')).status,403);
+  assert.equal((await t.request('/api/training/history')).status,403);
+  assert.equal((await t.request('/api/training/complete',{method:'POST',
+   body:{gameId:'ordinary-player-game'}})).status,403);
+  assert.equal((await t.request('/api/training/finalize',{method:'POST',
+   body:{gameId:'ordinary-player-game',reviewVersion:'a',keptFeedbackIds:[]}})).status,403);
+  assert.equal((await t.request('/api/training/feedback',{method:'POST',
+   body:feedback('ordinary-player-game')})).status,403);
+  const inference=await(await t.request('/api/training/inference')).json();
+  assert.equal(inference.ok,true);
+  assert.equal(inference.developmentModelVersion,5);
+  assert.deepEqual(inference.activeCardModel,{version:5,examples:5,weights:cardWeights});
+  for(const privateField of ['model','history','games','feedbackCount',
+   'completedGames','accountId','email','lastDevelopmentModelExamples'])
+   assert.equal(Object.hasOwn(inference,privateField),false,privateField+' must not leak');
+  assert.equal(JSON.stringify(inference).includes('private-expert-game-id'),false);
+  assert.equal(JSON.stringify(inference).includes('private-draft-game-id'),false);
+  assert.equal(t.store.get('model').examples,8);
+  // A subsequent authorized activation is immediately available to learners
+  // without allowing them to train or retrieve the expert's draft state.
+  t.setEmail('jwshin1@gmail.com');
+  const nextWeights=[...cardWeights];nextWeights[11]=0.99;
+  t.store.set('activeCardModel',{examples:6,weights:nextWeights});
+  t.store.set('summary',{developmentModelVersion:6,feedbackCount:45,
+   lastDevelopmentModelExamples:6});
+  assert.equal((await t.request('/api/training/inference')).status,200);
+  t.setEmail('ordinary-player@example.com');
+  const next=await(await t.request('/api/training/inference')).json();
+  assert.equal(next.developmentModelVersion,6);
+  assert.deepEqual(next.activeCardModel.weights,nextWeights);
+ }finally{t.restore();}
+});
+test('no one receives draft or inactive weights from the shared inference API',async()=>{
+ const t=fixture();try{
+  t.setEmail('other@example.com');
+  const empty=await(await t.request('/api/training/inference')).json();
+  assert.equal(empty.activeCardModel,null);
+  assert.equal(empty.developmentModelVersion,null);
+  t.setEmail('jwshin1@gmail.com');
+  t.store.set('model',{examples:4,weights:Array(16).fill(0.3)});
+  await t.request('/api/training/state');
+  t.setEmail('other@example.com');
+  const unchanged=await(await t.request('/api/training/inference')).json();
+  assert.equal(unchanged.activeCardModel,null);
  }finally{t.restore();}
 });
 test('learning server publishes only versioned activated weights, never draft weights',async()=>{
