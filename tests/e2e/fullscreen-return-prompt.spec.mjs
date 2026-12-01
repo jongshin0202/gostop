@@ -117,6 +117,17 @@ test('desktop never gets the mobile fullscreen recovery prompt',async({page})=>{
  await expect(page.locator('#devFullscreenReturnPrompt')).toHaveCount(0);
 });
 
+// Isolate fullscreen modal stacking with a verified expert review adapter.
+// Authentication itself is exercised by the separate account-boundary suite.
+async function authorizeExpertReviewFixture(page){
+ await page.evaluate(()=>{
+  Object.defineProperty(globalThis,'GoStopTrainingFeedbackDev',{
+   configurable:true,value:Object.freeze({getStatus:()=>({
+    active:true,authorized:true,gameId:'dev-expert-fullscreen-review'
+   })})
+  });
+ });
+}
 test.describe('Training Mode foreground fullscreen with active expert review',()=>{
  test.use({viewport:{width:412,height:915},isMobile:true,hasTouch:true,deviceScaleFactor:2});
 
@@ -125,6 +136,7 @@ test.describe('Training Mode foreground fullscreen with active expert review',()
   const errors=await setupMobileGame(page);
   // This is the real Training game launch, not a synthetic dialog fixture.
   await page.locator('#friendlyGamingBtn').tap();
+  await authorizeExpertReviewFixture(page);
   await page.locator('#trainingModeBtn').tap();
   const review=page.locator('#devOpeningReview');
   await expect(review).toBeVisible({timeout:40000});
@@ -176,6 +188,7 @@ test.describe('Training Mode foreground fullscreen with active expert review',()
   test.setTimeout(90000);
   const errors=await setupMobileGame(page);
   await page.locator('#friendlyGamingBtn').tap();
+  await authorizeExpertReviewFixture(page);
   await page.locator('#trainingModeBtn').tap();
   const review=page.locator('#devOpeningReview');
   await expect(review).toBeVisible({timeout:40000});
