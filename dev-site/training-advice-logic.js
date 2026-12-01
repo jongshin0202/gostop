@@ -431,6 +431,40 @@ function captureComparisonCopy(firstName,otherName,result,locale='en'){
   return (oneHandChoiceCopy[locale]||oneHandChoiceCopy.en)(result);
  return (COMPARE_COPY[locale]||COMPARE_COPY.en)(firstName,otherName,result);
 }
+// Explain a PROVEN immediate one-point Stripe threshold, not a generic
+// capture advantage. This is advice text only; engine scoring remains frozen.
+const STRIPE_POINT_COPY=Object.freeze({
+ en:(h,f)=>'Play '+h+' onto '+f+'. This brings your Stripes to 5 and earns 1 point.',
+ ko:(h,f)=>h+'을 '+f+'에 내세요. 띠가 5장이 되어 1점을 얻습니다.',
+ es:(h,f)=>'Juega '+h+' sobre '+f+'. Así llegas a 5 cintas y ganas 1 punto.',
+ fr:(h,f)=>'Jouez '+h+' sur '+f+'. Vous aurez 5 rubans et gagnerez 1 point.',
+ de:(h,f)=>'Spiele '+h+' auf '+f+'. Damit hast du 5 Bänder und erhältst 1 Punkt.',
+ ja:(h,f)=>h+'を'+f+'に出しましょう。短冊が5枚になり、1点獲得します。',
+ zh:(h,f)=>'将'+h+'打到'+f+'上。短册达到5张，获得1分。'
+});
+function immediateStripePointReason(handId,floorId,visible={},deck=[],scorePlayer=null,
+ locale='en',handLabel='',floorLabel=''){
+ if(!Array.isArray(deck)||typeof scorePlayer!=='function'||
+   !visible.hand?.includes(handId)||!visible.floor?.includes(floorId))return null;
+ const byId=new Map(deck.map(card=>[card.id,card]));
+ const hand=byId.get(handId),target=byId.get(floorId);
+ if(!hand||!target||hand.month!==target.month)return null;
+ // Three table cards form a stack, whose full capture is a different rule.
+ if(visible.floor.filter(id=>monthOf(id)===hand.month).length>=3)return null;
+ const captured=cardsFor(visible.humanCaptured||[],deck);
+ for(const gukjinMode of ['animal','pi']){
+  let before,after;
+  try{
+   before=scorePlayer({captured,gukjinMode});
+   after=scorePlayer({captured:[...captured,hand,target],gukjinMode});
+  }catch{return null;}
+  if(!Number.isFinite(before?.total)||!Number.isFinite(after?.total)||
+    before.ribbons!==4||after.ribbons!==5||
+    after.ribbonPts-before.ribbonPts!==1||after.total-before.total!==1)return null;
+ }
+ return (STRIPE_POINT_COPY[locale]||STRIPE_POINT_COPY.en)(
+  handLabel||handId,floorLabel||floorId);
+}
 function discardText(cardId,visible,deck,locale='en',name=''){
  const fn=T[locale]||T.en;
  const card=deck?.find(c=>c.id===cardId);
@@ -443,7 +477,7 @@ function discardText(cardId,visible,deck,locale='en',name=''){
  if(sameHand.length>=2)return fn.paired(label);
  return fn.noMatch(label);
 }
-const api=Object.freeze({monthOf,securedDiscard,lockedDiscardReason,drawTargetScore,recommendDrawTarget,stripePotential,captureOptions,onlyCaptureOption,onlyCaptureText,discardDanger,safestDiscard,riskyDiscardCopy,captureComparison,captureComparisonCopy,discardText,recommendBombBlank,bombBlankText,bombOnlyText,T,options,cardsFor});
+const api=Object.freeze({monthOf,securedDiscard,lockedDiscardReason,immediateStripePointReason,drawTargetScore,recommendDrawTarget,stripePotential,captureOptions,onlyCaptureOption,onlyCaptureText,discardDanger,safestDiscard,riskyDiscardCopy,captureComparison,captureComparisonCopy,discardText,recommendBombBlank,bombBlankText,bombOnlyText,T,options,cardsFor});
 root.GoStopDevTrainingAdviceLogic=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
