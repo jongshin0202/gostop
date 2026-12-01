@@ -11,9 +11,12 @@ const config=globalThis.__GoStopLearningTestConfig||{};
 const endpoint=config.endpoint||API;
 async function call(path,{method='GET',payload}={}){
  const token=localStorage.getItem('gostop-auth-token')||'';
- if(!token)throw new Error('Log in to your development account to synchronize Training feedback.');
+ const publicRead=path==='/api/training/public-model'&&method==='GET';
+ if(!token&&!publicRead)
+  throw new Error('Log in to your development account to synchronize Training feedback.');
  const response=await fetch(endpoint+path,{
-  method,headers:{authorization:'Bearer '+token,...(payload?{'content-type':'application/json'}:{})},
+  method,headers:{...(token?{authorization:'Bearer '+token}:{}),
+   ...(payload?{'content-type':'application/json'}:{})},
   ...(payload?{body:JSON.stringify(payload)}:{}),
   signal:AbortSignal.timeout(10000),cache:'no-store'
  });
@@ -22,7 +25,19 @@ async function call(path,{method='GET',payload}={}){
  return data;
 }
 globalThis.GoStopTrainingCloud=Object.freeze({
- state:()=>call('/api/training/state'),
+ // Every player can read activated server weights; only the authorized
+ // GoStopper account receives draft models, review history and write access.
+ state:async()=>{
+  if(!localStorage.getItem('gostop-auth-token'))
+   return call('/api/training/public-model');
+  try{return await call('/api/training/state');}
+  catch(error){
+   if(error?.message==='AUTH_REQUIRED')
+    return call('/api/training/public-model');
+   throw error;
+  }
+ },
+ publicModel:()=>call('/api/training/public-model'),
  releaseSnapshot:()=>call('/api/training/release-snapshot'),
  history:()=>call('/api/training/history'),
  review:gameId=>call('/api/training/review?gameId='+encodeURIComponent(gameId)),
