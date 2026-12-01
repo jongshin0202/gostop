@@ -61,13 +61,13 @@ test('opening confirmation asks if the expert agrees before exposing alternative
  expect(received.sent[0].selected).toEqual(received.sent[0].suggested);
  expect(received.continued).toBe(1);
 });
-test('choosing No reveals all eight selectable strategies and saves expert corrections',async({page})=>{
+test('choosing No reveals the seven scoring goals and saves expert corrections',async({page})=>{
  await setup(page);
  const review=page.locator('#devOpeningReview');
  await review.getByRole('button',{name:'No, change strategies'}).click();
  const options=review.locator('.dev-opening-review-options');
  await expect(options).toBeVisible();
- await expect(options.locator('input[type=checkbox]')).toHaveCount(8);
+ await expect(options.locator('input[type=checkbox]')).toHaveCount(7);
  await expect(options.locator('input[value="brights"]')).not.toBeChecked();
  await expect(options.locator('input[value="singles"]')).toBeChecked();
  await expect(options.locator('input[value="red-stripes"]')).not.toBeChecked();
@@ -100,7 +100,7 @@ test('phone opening dialog stays in the visible viewport and lets expert review 
  expect(viewport.left).toBeGreaterThanOrEqual(0);
  expect(viewport.right).toBeLessThanOrEqual(viewport.viewportWidth+1);
  await review.getByRole('button',{name:'No, change strategies'}).click();
- await expect(review.locator('input[type=checkbox]')).toHaveCount(8);
+ await expect(review.locator('input[type=checkbox]')).toHaveCount(7);
  await review.getByRole('button',{name:'Back'}).click();
  await expect(review.locator('.dev-opening-review-options')).toBeHidden();
  await review.getByRole('button',{name:'Continue without saving'}).click();
@@ -119,7 +119,7 @@ test('opening review does not cover the hand and leaves the board readable on An
  expect(result.dialog.bottom).toBeLessThanOrEqual(result.hand.top-5);
  expect(result.backdrop).toBe('rgba(0, 0, 0, 0.22)');
  await page.locator('#devOpeningReview').getByRole('button',{name:'No, change strategies'}).click();
- await expect(page.locator('#devOpeningReview input[type=checkbox]')).toHaveCount(8);
+ await expect(page.locator('#devOpeningReview input[type=checkbox]')).toHaveCount(7);
  result=await bounds();
  expect(result.dialog.bottom).toBeLessThanOrEqual(result.hand.top-5);
  await page.setViewportSize({width:390,height:670});
@@ -267,3 +267,55 @@ for(const viewport of [{name:'PC',width:1440,height:900},{name:'Android portrait
   expect(sent[0]?.suggested).not.toContain('godori');
  });
 }
+
+for(const viewport of [
+ {name:'PC',width:1440,height:900},
+ {name:'Android S22/A17-size',width:390,height:844}
+]){
+ test('Shake/Bomb is never a selectable opening goal in seven locales on '+viewport.name,async({page})=>{
+  await page.setViewportSize(viewport);
+  for(const lang of ['en','ko','es','fr','de','ja','zh']){
+   await setup(page,{locale:lang,scenario:{
+    // Three held Vine-family cards can trigger an actual Shake/Bomb action,
+    // but this must NEVER create a selectable opening scoring goal.
+    hand:['m4-2','m4-3','m4-4','m5-4'],floor:['m8-1'],
+    coachText:'Best strategy: Singles.'
+   }});
+   const dialog=page.locator('#devOpeningReview');
+   await expect(dialog).toBeVisible();
+   await expect(dialog.locator('.dev-opening-review-recommendation'))
+    .not.toContainText(/Shake \\/ Bomb|흔들기 \\/ 폭탄|振り \\/ 爆弾|摇牌 \\/ 炸弹/);
+   // All locales share the same seven legal strategy IDs and keep the
+   // hidden model's existing 8-label/12-evidence schema unchanged.
+   await dialog.locator('.dev-opening-review-actions button').nth(1).click();
+   const checks=dialog.locator('.dev-opening-review-options input[type=checkbox]');
+   await expect(checks).toHaveCount(7);
+   const values=await checks.evaluateAll(nodes=>nodes.map(n=>n.value));
+   expect(values).toEqual([
+    'brights','godori','red-stripes','blue-stripes','plain-stripes','singles','pictures'
+   ]);
+   expect(values).not.toContain('shake-bomb');
+   await dialog.locator('.dev-opening-review-actions button').last().click();
+   await expect(dialog).toHaveCount(0);
+   expect(await page.evaluate(()=>globalThis.__sent.length)).toBe(0);
+  }
+ });
+}
+test('confirmed opening feedback never saves a Shake/Bomb goal or changes evidence shape',async({page})=>{
+ await setup(page,{scenario:{
+  hand:['m4-2','m4-3','m4-4','m5-4'],floor:['m8-1'],
+  coachText:'Best strategy: Singles.'
+ }});
+ const dialog=page.locator('#devOpeningReview');
+ await dialog.getByRole('button',{name:'No, change strategies'}).click();
+ const checks=dialog.locator('.dev-opening-review-options input[type=checkbox]');
+ await expect(checks).toHaveCount(7);
+ await dialog.locator('input[value="brights"]').check();
+ await dialog.getByRole('button',{name:'Submit my strategies'}).click();
+ const submissions=await page.evaluate(()=>globalThis.__sent);
+ expect(submissions).toHaveLength(1);
+ expect(submissions[0].suggested).not.toContain('shake-bomb');
+ expect(submissions[0].selected).not.toContain('shake-bomb');
+ expect(submissions[0].selected).toContain('brights');
+ expect(submissions[0].evidence).toHaveLength(12);
+});
