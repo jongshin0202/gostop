@@ -39,7 +39,11 @@ async function setup(page,{authorized=true,locale='en',scenario=null}={}){
   layer.addEventListener('click',()=>{window.__continued=(window.__continued||0)+1;layer.remove();});
   document.body.appendChild(layer);
  });
- await expect(page.locator('#devOpeningReview')).toBeVisible();
+ if(authorized)await expect(page.locator('#devOpeningReview')).toBeVisible();
+ else{
+  await page.waitForTimeout(100);
+  await expect(page.locator('#devOpeningReview')).toHaveCount(0);
+ }
 }
 test('opening confirmation asks if the expert agrees before exposing alternatives',async({page})=>{
  await setup(page);
@@ -136,11 +140,17 @@ test('Not sure is stored as uncertain, never as confirmed labels',async({page})=
  expect(sent).toHaveLength(1);
  expect(sent[0].choice).toBe('unsure');expect(sent[0].selected).toEqual([]);
 });
-test('Skip continues without network, and an unverified expert cannot silently submit',async({page})=>{
+test('regular account bypasses expert opening review and never uploads strategy labels',async({page})=>{
  await setup(page,{authorized:false});
- await page.getByRole('button',{name:'Yes, I agree'}).click();
- await expect(page.locator('#devOpeningReview')).toContainText('authorized development expert account');
+ await expect(page.locator('#devOpeningReview')).toHaveCount(0);
+ const layer=page.locator('.training-opening-dismiss-layer');
+ await expect(layer).toBeVisible();
+ await layer.click();
+ expect(await page.evaluate(()=>window.__continued)).toBe(1);
  expect(await page.evaluate(()=>window.__sent.length)).toBe(0);
+});
+test('authorized expert can still skip the review without training writes',async({page})=>{
+ await setup(page,{authorized:true});
  await page.getByRole('button',{name:'Continue without saving'}).click();
  await expect(page.locator('#devOpeningReview')).toHaveCount(0);
  expect(await page.evaluate(()=>window.__continued)).toBe(1);
