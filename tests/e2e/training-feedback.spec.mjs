@@ -230,14 +230,13 @@ test('shared development-account history is visible from a different browser pag
   expect(status.examples).toBe(1);
   await context1.close();await context2.close();
 });
-test('other accounts can review a disagreement but cannot submit training data',async({page})=>{
+test('other development accounts receive normal Training without expert feedback dialogs',async({page})=>{
   const server=await setup(page,'other@example.com');
   await page.locator('#alternate').click();
-  const dialog=page.locator('#trainingFeedbackDialog');
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('status')).toContainText('No feedback will be saved');
+  await expect(page.locator('#trainingFeedbackDialog')).not.toBeVisible();
+  await expect(page.locator('#trainingFinalReviewDialog')).not.toBeVisible();
   expect(server.items).toHaveLength(0);
-  await dialog.getByRole('button',{name:'OK'}).click();
+  expect(await page.evaluate(()=>globalThis.__actualPlays)).toBe(1);
 });
 test('failed cloud saves do not train or claim success',async({page})=>{
   const server=fakeCloud();
