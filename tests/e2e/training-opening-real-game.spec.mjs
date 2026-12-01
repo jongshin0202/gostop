@@ -60,7 +60,7 @@ test('real Training opening shows the dev-only strategy review without obscuring
  expect(rect.left).toBeGreaterThanOrEqual(0);
  expect(rect.right).toBeLessThanOrEqual(rect.viewportWidth+1);
  await review.getByRole('button',{name:'No, change strategies'}).click();
- await expect(review.locator('input[type="checkbox"]')).toHaveCount(8);
+ await expect(review.locator('input[type="checkbox"]')).toHaveCount(7);
  // Multi-selection is explicit: this tests the expert interface, not whether
  // these two categories are optimal for the random hand dealt in this game.
  await review.locator('input[value="brights"]').check();

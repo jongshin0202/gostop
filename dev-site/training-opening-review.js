@@ -10,7 +10,10 @@ const helper=globalThis.GoStopDevOpeningEvidence,cloud=globalThis.GoStopTraining
  deck=globalThis.GoStopEngine?.masterDeck;
 if(!helper||!Array.isArray(deck))return;
 const $=id=>document.getElementById(id);
-const STRATEGIES=helper.STRATEGIES;
+// Only scoring goals belong in expert opening-strategy feedback. Preserve
+// the server's legacy eight-label model/weight schema: Shake/Bomb remains a
+// separate special action and is never offered as an opening goal.
+const SELECTABLE_STRATEGIES=helper.STRATEGIES.filter(x=>x!=='shake-bomb');
 const LABELS={
  en:{brights:'Brights',godori:'5-BIRDIES','red-stripes':'Red Stripes','blue-stripes':'Blue Stripes','plain-stripes':'Plain Stripes',singles:'Singles',pictures:'Pictures','shake-bomb':'Shake / Bomb'},
  ko:{brights:'광',godori:'고도리','red-stripes':'홍단','blue-stripes':'청단','plain-stripes':'초단',singles:'피',pictures:'열끗','shake-bomb':'흔들기 / 폭탄'},
@@ -107,8 +110,9 @@ function createPanel(layer){
   needsBirdieCorrection=!expertBirdies.viable&&
     (lang==='en'?!!displayedSuggestions?.includes('godori'):coachText.includes(names.godori)),
   needsBirdieAlignment=needsBirdieAddition||needsBirdieCorrection,
-  review={...baseReview,suggested:needsBirdieAlignment?nativeSuggestions:
-    (displayedSuggestions||nativeSuggestions)};
+  review={...baseReview,strategies:[...SELECTABLE_STRATEGIES],
+   suggested:(needsBirdieAlignment?nativeSuggestions:
+    (displayedSuggestions||nativeSuggestions)).filter(x=>SELECTABLE_STRATEGIES.includes(x))};
  // Never apply shadow learner weights to an answer that the frozen game coach
  // has not actually made; confirmed labels must match the player's screen.
  if(!review.strategies.length)return;
