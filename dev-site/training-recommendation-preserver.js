@@ -182,8 +182,16 @@ function familyCaptureOverride(currentHandId,currentFloorId){
  if(!picked||!hand.querySelector('.hand-card[data-card-id="'+picked.handId+'"]')||
    !floor.querySelector('.floor-card[data-card-id="'+picked.floorId+'"]'))return null;
  const lang=document.documentElement.lang||'en';
- return {...picked,familyPriority:true,text:(familyCopy[lang]||familyCopy.en)(
-  cardLabel(picked.handId),cardLabel(picked.floorId))};
+ const logic=globalThis.GoStopDevTrainingAdviceLogic;
+ const visible={hand:cardIds('#playerHand .hand-card[data-card-id]'),
+  floor:cardIds('#floor .floor-card[data-card-id]'),
+  humanCaptured:cardIds('#playerCaptured .captured-mini[data-card-id]'),
+  computerCaptured:cardIds('#aiCaptured .captured-mini[data-card-id]')};
+ const point=logic?.immediateStripePointReason?.(picked.handId,picked.floorId,visible,
+  deck,globalThis.GoStopEngine?.scorePlayer,lang,
+  cardLabel(picked.handId),cardLabel(picked.floorId));
+ return {...picked,familyPriority:true,text:point||
+  (familyCopy[lang]||familyCopy.en)(cardLabel(picked.handId),cardLabel(picked.floorId))};
 }
 function safeTwoTableOverride(currentHandId,currentFloorId){
  if(!currentHandId||!currentFloorId||!safeTwo?.select)return null;
