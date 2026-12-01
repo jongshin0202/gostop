@@ -18,6 +18,29 @@ function securedDiscard({cardId,hand=[],floor=[],humanCaptured=[],computerCaptur
  if(same(captured).length!==2)return false;
  return new Set([...otherInHand,cardId,...same(captured)]).size===4;
 }
+// A delayed discard is genuinely locked only when the other same-month card
+// is in our hand and all remaining family cards are already captured. This
+// does NOT assume opponent cards or future deck order.
+const LOCKED_DISCARD_COPY=Object.freeze({
+ en:(name,family)=>name+' is locked in: your other '+family+' card lets you capture it next turn.',
+ ko:(name,family)=>name+'은 확보된 패입니다. 손에 남은 '+family+' 패로 다음 차례에 다시 먹을 수 있습니다.',
+ es:(name,family)=>name+' está asegurada: tu otra carta de '+family+' permite recuperarla en el siguiente turno.',
+ fr:(name,family)=>name+' est sécurisée : votre autre carte '+family+' permet de la reprendre au prochain tour.',
+ de:(name,family)=>name+' ist gesichert: Mit deiner anderen '+family+'-Karte kannst du sie im nächsten Zug zurückholen.',
+ ja:(name,family)=>name+'は確保済みです。手札のもう1枚の'+family+'の札で次の手番に取り戻せます。',
+ zh:(name,family)=>name+'已经锁定：你手中另一张'+family+'牌可在下一轮收回它。'
+});
+function lockedDiscardReason(cardId,visible={},deck=[],locale='en',name=''){
+ if(!securedDiscard({...visible,cardId})||!Array.isArray(deck))return null;
+ const familyCards=deck.filter(card=>card.month===monthOf(cardId));
+ const accounted=new Set([...(visible.hand||[]),...(visible.floor||[]),
+  ...(visible.humanCaptured||[]),...(visible.computerCaptured||[])]);
+ if(familyCards.length!==4||familyCards.some(card=>!accounted.has(card.id)))return null;
+ const familyName=['Pine','Plum','Cherry','Vine','Iris','Rose','Bush','Hill',
+  'Daisy','Star','Berry','Willow'][monthOf(cardId)-1];
+ const display=name||deck.find(card=>card.id===cardId)?.id||'Card';
+ return (LOCKED_DISCARD_COPY[locale]||LOCKED_DISCARD_COPY.en)(display,familyName);
+}
 function stripePotential(set,{hand=[],floor=[],humanCaptured=[],computerCaptured=[]},deck){
  const stripeCards=deck.filter(c=>c.type==='ribbon'&&c.ribbonSet===set&&STRIPE_MONTHS[set]?.includes(c.month));
  if(stripeCards.length!==3)return {possible:false,owned:0,reachable:0};
@@ -420,7 +443,7 @@ function discardText(cardId,visible,deck,locale='en',name=''){
  if(sameHand.length>=2)return fn.paired(label);
  return fn.noMatch(label);
 }
-const api=Object.freeze({monthOf,securedDiscard,drawTargetScore,recommendDrawTarget,stripePotential,captureOptions,onlyCaptureOption,onlyCaptureText,discardDanger,safestDiscard,riskyDiscardCopy,captureComparison,captureComparisonCopy,discardText,recommendBombBlank,bombBlankText,bombOnlyText,T,options,cardsFor});
+const api=Object.freeze({monthOf,securedDiscard,lockedDiscardReason,drawTargetScore,recommendDrawTarget,stripePotential,captureOptions,onlyCaptureOption,onlyCaptureText,discardDanger,safestDiscard,riskyDiscardCopy,captureComparison,captureComparisonCopy,discardText,recommendBombBlank,bombBlankText,bombOnlyText,T,options,cardsFor});
 root.GoStopDevTrainingAdviceLogic=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
