@@ -77,7 +77,7 @@ function visible(){return {hand:ids('#playerHand .hand-card[data-card-id]'),
  floor:ids('#floor .floor-card[data-card-id]'),
  humanCaptured:ids('#playerCaptured .captured-mini[data-card-id]'),
  computerCaptured:ids('#aiCaptured .captured-mini[data-card-id]')};}
-let active=false,panel=null,reviewedGameId=null,openingLayer=null,busy=false,staged=null,queued=false,resizeReview=null;
+let active=false,panel=null,reviewedGameId=null,openingLayer=null,busy=false,staged=null,queued=false,resizeReview=null,authChecking=false;
 function clear(){
  if(resizeReview){
   window.removeEventListener('resize',resizeReview);
@@ -92,7 +92,22 @@ function continueGame(){
  clear();
  if(layer?.isConnected)layer.click(); // Invoke the frozen opening gate.
 }
-function createPanel(layer){
+async function createPanel(layer){
+ if(authChecking)return;
+ authChecking=true;
+ let trainer=false;
+ try{
+  const feedback=globalThis.GoStopTrainingFeedbackDev;
+  // Unit/browser fixtures expose getStatus; the real client performs the
+  // account-fingerprint check asynchronously. Server authorization remains
+  // authoritative for actual training writes.
+  trainer=feedback?.ensureAccount?
+   await feedback.ensureAccount():
+   feedback?.getStatus?.()?.authorized===true;
+ }catch{trainer=false;}finally{authChecking=false;}
+ // Other accounts follow regular Training Mode: no expert opening review.
+ // Never delay their game with the expert-only disagreement modal.
+ if(!trainer||!active||!layer?.isConnected)return;
  const gameId=globalThis.GoStopTrainingFeedbackDev?.getStatus?.()?.gameId;
  const stage=document.querySelector('main.game-stage');
  if(!stage||!gameId||gameId===reviewedGameId)return;
@@ -246,7 +261,7 @@ function scan(){
  queued=false;
  if(!active)return;
  const layer=document.querySelector('.training-opening-dismiss-layer');
- if(layer&&!panel&&!busy)createPanel(layer);
+ if(layer&&!panel&&!busy&&!authChecking)void createPanel(layer);
  if(panel&&!layer){clear();}
 }
 function schedule(){
