@@ -45,7 +45,7 @@ test('Vine Plain Stripe capture reaching 5 Stripes earns one point in Training e
  const reason=logic.immediateStripePointReason('m4-2','m4-3',v,
   engine.masterDeck,engine.scorePlayer,'en','Vine Plain Stripe','Vine Single');
  assert.equal(reason,
-  'Play Vine Plain Stripe onto Vine Single. This brings your Stripes to 5 and earns 1 point.');
+  'Play Vine Plain Stripe onto Vine Single. This increases your Stripes from 4 to 5 and earns 1 point.');
  for(const locale of ['en','ko','es','fr','de','ja','zh'])
   assert.ok(logic.immediateStripePointReason('m4-2','m4-3',v,
    engine.masterDeck,engine.scorePlayer,locale,'Vine Plain Stripe','Vine Single'));
@@ -53,4 +53,19 @@ test('Vine Plain Stripe capture reaching 5 Stripes earns one point in Training e
   {...v,humanCaptured:['m1-2','m6-2','m7-2']},engine.masterDeck,engine.scorePlayer),null);
  assert.equal(logic.immediateStripePointReason('m4-2','m4-3',
   {...v,floor:[]},engine.masterDeck,engine.scorePlayer),null);
+});
+
+test('six-to-seven Stripe gain: two Vine hand cards with one Vine floor match',()=>{
+ const engine=require('../game-engine.js');
+ const visible={
+  hand:['m4-1','m4-2','m3-1'],floor:['m4-3','m5-2'],
+  humanCaptured:['m1-2','m2-2','m3-2','m6-2','m7-2','m9-2'],
+  computerCaptured:[]
+ };
+ assert.equal(logic.captureOptions(visible).length,2);
+ const result=logic.immediateStripePointReason('m4-2','m4-3',visible,
+  engine.masterDeck,engine.scorePlayer,'en','Vine Plain Stripe','Vine Single');
+ assert.equal(result,'Play Vine Plain Stripe onto Vine Single. This increases your Stripes from 6 to 7 and earns 1 point.');
+ assert.equal(logic.immediateStripePointReason('m4-1','m4-3',visible,
+  engine.masterDeck,engine.scorePlayer,'en','Vine Bird Picture','Vine Single'),null);
 });
