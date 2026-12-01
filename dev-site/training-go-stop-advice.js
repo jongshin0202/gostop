@@ -429,7 +429,8 @@ observer.observe(dialog,{attributes:true,attributeFilter:['open']});
 document.addEventListener('click',event=>{
  if(!event.target?.closest?.('#trainingModeBtn'))return;
  activeModel=null;
- Promise.resolve(root.GoStopTrainingCloud?.state?.()).then(state=>{
+ const cloud=root.GoStopTrainingCloud;
+ Promise.resolve(cloud?.inference?.()??cloud?.state?.()).then(state=>{
   activeModel=state?.activeGoStopModel||null;
  }).catch(()=>{activeModel=null;});
 },{capture:true});
