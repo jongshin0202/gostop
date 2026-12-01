@@ -37,3 +37,20 @@ test('same-family multiple table cards also disprove exclusive capture',()=>{
  assert.equal(logic.onlyCaptureOption({hand:['m6-2'],floor:['m6-3','m6-4']}),null);
  assert.equal(logic.captureOptions({hand:['m6-2'],floor:['m6-3','m6-4']}).length,2);
 });
+
+test('Vine Plain Stripe capture reaching 5 Stripes earns one point in Training explanation',()=>{
+ const engine=require('../game-engine.js');
+ const v={hand:['m4-2','m12-1'],floor:['m4-3','m11-3'],
+  humanCaptured:['m1-2','m6-2','m7-2','m9-2'],computerCaptured:[]};
+ const reason=logic.immediateStripePointReason('m4-2','m4-3',v,
+  engine.masterDeck,engine.scorePlayer,'en','Vine Plain Stripe','Vine Single');
+ assert.equal(reason,
+  'Play Vine Plain Stripe onto Vine Single. This brings your Stripes to 5 and earns 1 point.');
+ for(const locale of ['en','ko','es','fr','de','ja','zh'])
+  assert.ok(logic.immediateStripePointReason('m4-2','m4-3',v,
+   engine.masterDeck,engine.scorePlayer,locale,'Vine Plain Stripe','Vine Single'));
+ assert.equal(logic.immediateStripePointReason('m4-2','m4-3',
+  {...v,humanCaptured:['m1-2','m6-2','m7-2']},engine.masterDeck,engine.scorePlayer),null);
+ assert.equal(logic.immediateStripePointReason('m4-2','m4-3',
+  {...v,floor:[]},engine.masterDeck,engine.scorePlayer),null);
+});

@@ -170,6 +170,17 @@ function updateCopy(){
    }else if(more&&!next.includes(more))next=(next+' '+more).trim();
   }
  }
+ // Replace generic capture chatter only when the frozen game scorer proves
+ // this exact hand/table pair crosses the five-Stripe, +1 point threshold.
+ // Leave more complex protected overrides and multi-option comparisons intact.
+ if(normalMove&&handId&&possibleFloor&&floorMatch&&!rec.riskOverride&&
+    !rec.bombBlankOverride&&!rec.familyPriority&&!rec.safeTwoPriority&&
+    captureOptions.length===1){
+  const immediate=logic.immediateStripePointReason?.(
+   handId,possibleFloor,v,deck,globalThis.GoStopEngine?.scorePlayer,locale(),
+   cardName(handId),cardName(possibleFloor));
+  if(immediate)next=immediate;
+ }
  next=globalThis.GoStopDevTrainingCardLabels?.sanitize?.(next)||next;
  if(next!==source){
   // Advertise the deliberate copy correction to the presentation preserver.
