@@ -438,6 +438,21 @@ document.addEventListener('click',event=>{
  const card=event.target?.closest?.('#playerHand .hand-card[data-card-id]');
  if(card&&!card.disabled&&!coarse&&!touch)markBombTransition(card.dataset.cardId);
 },{capture:true});
+// A Bomb can also be confirmed from the native special-decision dialog,
+// without a subsequent hand-card click. Detect ONLY the publicly visible
+// 3-hand/1-floor Bomb state so "Keep for Bomb" cannot suppress normal play.
+document.addEventListener('click',event=>{
+ const confirm=event.target?.closest?.('#bombBtn,#keepSecretBtn');
+ if(!trainingActive||!confirm)return;
+ if(confirm.id==='bombBtn'&&!document.querySelector('#bombDialog[open]'))return;
+ if(confirm.id==='keepSecretBtn'&&!document.querySelector('#shakeDialog[open]'))return;
+ const logic=globalThis.GoStopDevTrainingAdviceLogic;
+ const ready=logic?.trainingBombReadyGroups?.({
+  hand:cardIds('#playerHand .hand-card[data-card-id]'),
+  floor:cardIds('#floor .floor-card[data-card-id]')
+ },globalThis.GoStopEngine?.masterDeck||[])||[];
+ if(ready.length)bombTransition={cpuObserved:false};
+},{capture:true});
 document.addEventListener('gostop-hand-reset',()=>{
  bombTransition=null;reset();suppressed=false;
 });
