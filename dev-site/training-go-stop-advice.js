@@ -296,6 +296,99 @@ function riskDecision(evidence,{goCount=0,opponentScore=0}={}){
  }
  return null;
 }
+
+/* A table match is evidence for GO, but not a guaranteed score: the
+ * opponent acts first unless the fourth-card family is fully public.
+ * All IDs here come from rendered/public cards, never concealed state. */
+const NEXT_TURN_MONTHS=['Pine','Plum','Cherry','Vine','Iris','Rose','Bush','Hill','Daisy','Star','Berry','Willow'];
+const nextTurnMatch=({handIds=[],floorIds=[],ownCapturedIds=[],opponentCapturedIds=[],deck=[]}={})=>{
+ if(!Array.isArray(deck))return null;
+ const byId=new Map(deck.map(card=>[card.id,card]));
+ const known=new Set([...handIds,...floorIds,...ownCapturedIds,...opponentCapturedIds]);
+ const options=[];
+ for(const handId of handIds)for(const floorId of floorIds){
+  const h=byId.get(handId),f=byId.get(floorId);
+  if(!h||!f||h.month!==f.month)continue;
+  const family=deck.filter(card=>card.month===h.month);
+  const locked=family.length===4&&family.every(card=>known.has(card.id));
+  const value=(h.type==='bright'?8:h.flags?.includes('godori')?6:h.type==='animal'?5:
+   h.type==='ribbon'?4:h.flags?.includes('doublePi')?3:1);
+  options.push({handId,floorId,month:h.month,locked,value});
+ }
+ options.sort((a,b)=>Number(b.locked)-Number(a.locked)||b.value-a.value||
+  a.handId.localeCompare(b.handId)||a.floorId.localeCompare(b.floorId));
+ return options.length?Object.freeze(options[0]):null;
+};
+function bankAgainstTwoTurnThreat({opponentScore=0,playerScore=0,hasMatch=false,
+ publicOneTurnCeiling=null,opponentCanFinish=false,remainingHand=0}={}){
+ if(playerScore<7||opponentScore<3||hasMatch||remainingHand<1)return false;
+ if(opponentCanFinish===true)return true;
+ if(!Number.isFinite(publicOneTurnCeiling))return false;
+ // Conservative opportunity screen, not a forecast or proof of a two-turn
+ // combination: a comparable second gain may be unavailable after captures.
+ const plausibleGain=Math.max(0,publicOneTurnCeiling-opponentScore);
+ return plausibleGain>0&&opponentScore+2*plausibleGain>=7;
+}
+const MATCH_GO_COPY={
+ en:(h,f,locked)=>locked?
+  'Your '+h+' matches '+f+' on the table. This family is locked in for you; the computer cannot take that table card first.':
+  'Your '+h+' matches '+f+' on the table, giving you a capture opportunity next turn if the computer leaves it.',
+ ko:(h,f,locked)=>locked?'손에 있는 '+h+'이 바닥의 '+f+'과 맞습니다. 이 패는 내 몫으로 확보되어 상대가 먼저 먹을 수 없습니다.':
+  '손에 있는 '+h+'이 바닥의 '+f+'과 맞습니다. 상대가 먼저 먹지 않으면 다음 차례에 먹을 수 있습니다.',
+ es:(h,f,locked)=>locked?'Tu '+h+' coincide con '+f+' en la mesa. La pareja está asegurada para ti; el rival no puede tomarla primero.':
+  'Tu '+h+' coincide con '+f+' en la mesa; podrás capturarla en tu próximo turno si el rival la deja.',
+ fr:(h,f,locked)=>locked?'Votre '+h+' correspond à '+f+' sur la table. Cette prise vous est réservée; l’adversaire ne peut pas la prendre avant vous.':
+  'Votre '+h+' correspond à '+f+' sur la table; la prise sera possible si l’adversaire laisse cette carte.',
+ de:(h,f,locked)=>locked?'Deine '+h+' passt zu '+f+' auf dem Tisch. Dieser Fang ist dir sicher; der Gegner kann die Karte nicht zuerst nehmen.':
+  'Deine '+h+' passt zu '+f+' auf dem Tisch. Du kannst sie im nächsten Zug fangen, falls der Gegner sie liegen lässt.',
+ ja:(h,f,locked)=>locked?'手札の'+h+'は場の'+f+'と合います。この組は確保されており、相手は先に取れません。':
+  '手札の'+h+'は場の'+f+'と合います。相手が先に取らなければ次の番に取れます。',
+ zh:(h,f,locked)=>locked?'你手中的'+h+'与桌面的'+f+'匹配。这组牌已为你保留，对手无法抢先收取。':
+  '你手中的'+h+'与桌面的'+f+'匹配；若对手没有先收走，下回合就有机会收取。'
+};
+// Do not claim any matched capture necessarily scores one point.
+const MATCH_GO_PREFIX={
+ en:(c,threat)=>threat?'GO is risky: the computer could reach 7 on its next turn.':
+  Number.isFinite(c)&&c<7?'GO. The highest modeled computer score next turn is '+c+' (below 7).':'GO.',
+ ko:(c,threat)=>threat?'고는 위험합니다. 상대가 다음 차례에 7점에 도달할 수 있습니다.':
+  Number.isFinite(c)&&c<7?'고를 추천합니다. 상대의 다음 차례 예상 최고점은 '+c+'점으로 7점 미만입니다.':'고를 추천합니다.',
+ es:(c,t)=>t?'GO es arriesgado: el rival podría llegar a 7 puntos en su próximo turno.':
+  Number.isFinite(c)&&c<7?'GO. El rival podría alcanzar como máximo '+c+' puntos en su siguiente turno, menos de 7.':'GO.',
+ fr:(c,t)=>t?'GO est risqué : l’adversaire pourrait atteindre 7 points au prochain tour.':
+  Number.isFinite(c)&&c<7?'GO. Le maximum modélisé de l’adversaire au prochain tour est de '+c+' points, moins de 7.':'GO.',
+ de:(c,t)=>t?'GO ist riskant: Der Gegner könnte im nächsten Zug 7 Punkte erreichen.':
+  Number.isFinite(c)&&c<7?'GO. Im nächsten Zug werden für den Gegner höchstens '+c+' Punkte modelliert, weniger als 7.':'GO.',
+ ja:(c,t)=>t?'ゴーには危険があります。相手は次の番で7点に届く可能性があります。':
+  Number.isFinite(c)&&c<7?'ゴー。相手の次の番の推定最高点は'+c+'点で7点未満です。':'ゴー。',
+ zh:(c,t)=>t?'继续有风险：对手下一回合可能达到7分。':
+  Number.isFinite(c)&&c<7?'继续。模型估计对手下一回合最高为'+c+'分，低于7分。':'继续。'
+};
+function goWithMatchingCardReason(locale='en',match=null,{opponentCeiling=null,opponentCanFinish=false,
+ handName='',floorName=''}={}){
+ if(!match)return null;
+ const h=handName||NEXT_TURN_MONTHS[match.month-1]+' card';
+ const f=floorName||NEXT_TURN_MONTHS[match.month-1]+' table card';
+ // Use the public month ID for the locked-in reason, not display-text parsing.
+ const getMatch=(MATCH_GO_COPY[locale]||MATCH_GO_COPY.en);
+ const detail=locale==='en'&&match.locked?
+  'Your '+h+' matches '+f+' on the table. '+(NEXT_TURN_MONTHS[match.month-1]||'This family')+
+    ' is locked in for you; the computer cannot take that table card first.':
+  getMatch(h,f,match.locked);
+ return (MATCH_GO_PREFIX[locale]||MATCH_GO_PREFIX.en)(opponentCeiling,opponentCanFinish)+
+  ' '+detail;
+}
+const TWO_TURN_STOP_COPY={
+ en:(opp,mine)=>'STOP. You have no hand card matching a card on the table, so your next capture depends on the deck draw. The computer has '+opp+' points and may reach 7 within its next two turns. Bank your '+mine+' points.',
+ ko:(opp,mine)=>'스톱. 지금 손패와 바닥패가 맞지 않아 다음 먹기는 뒤집기 운에 달려 있습니다. 상대는 '+opp+'점이고 두 차례 안에 7점에 도달할 위험이 있습니다. '+mine+'점을 확보하세요.',
+ es:(opp,mine)=>'STOP. No tienes una carta en mano que coincida con la mesa; dependes del robo. El rival tiene '+opp+' puntos y podría alcanzar 7 en dos turnos. Asegura '+mine+' puntos.',
+ fr:(opp,mine)=>'STOP. Aucune carte en main ne correspond à la table; la prochaine prise dépend de la pioche. L’adversaire a '+opp+' points et pourrait atteindre 7 en deux tours. Gardez vos '+mine+' points.',
+ de:(opp,mine)=>'STOP. Keine Handkarte passt zur Tischlage; du bist auf das Nachziehen angewiesen. Der Gegner hat '+opp+' Punkte und könnte in zwei Zügen 7 erreichen. Sichere deine '+mine+' Punkte.',
+ ja:(opp,mine)=>'ストップ。手札に場札と合う札がなく、次の獲得は山札次第です。相手は'+opp+'点で、2手以内に7点に届くおそれがあります。'+mine+'点を確保しましょう。',
+ zh:(opp,mine)=>'停止。手中没有与桌面匹配的牌，下一次收牌取决于翻牌。对手已有'+opp+'分，接下来两回合可能达到7分。确保你的'+mine+'分。'
+};
+const twoTurnStopReason=(locale,opp,mine)=>
+ (TWO_TURN_STOP_COPY[locale]||TWO_TURN_STOP_COPY.en)(opp,mine);
+
 const modelChoice=(model,context)=>{
  if(!model||!Array.isArray(model.weights)||model.weights.length!==16||
     model.examples<3||model.weights.some(v=>!Number.isFinite(v)))return null;
@@ -303,7 +396,7 @@ const modelChoice=(model,context)=>{
  const delta=score('go')-score('stop');
  return Math.abs(delta)>=.45?(delta>0?'go':'stop'):null;
 };
-const api=Object.freeze({evaluate,modelChoice,matches,opponentNextTurnCeiling,publicGoStopRisk,riskDecision,probabilityNoMatch,decideEnumerated,enumeratedReason,nearWinBankReason,emptyFloorLowThreatGo,emptyFloorReason,firstPoopEarlyGo});
+const api=Object.freeze({evaluate,modelChoice,matches,opponentNextTurnCeiling,publicGoStopRisk,riskDecision,probabilityNoMatch,decideEnumerated,enumeratedReason,nearWinBankReason,emptyFloorLowThreatGo,emptyFloorReason,firstPoopEarlyGo,nextTurnMatch,bankAgainstTwoTurnThreat,goWithMatchingCardReason,twoTurnStopReason});
 root.GoStopDevGoStopLogic=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 if(!/^(?:gostop-dev(?:-[a-z0-9-]+)?\.vercel\.app|localhost|127\.0\.0\.1)$/.test(root.location?.hostname||''))return;
@@ -372,6 +465,14 @@ function adjust(){
   ownCapturedIds:snapshot.ownCapturedIds,opponentCapturedIds:snapshot.opponentCapturedIds
  });
  lastRisk=enumerated||evidence;
+ const nextMatch=nextTurnMatch({handIds:snapshot.ownHandIds,floorIds:snapshot.floorIds,
+  ownCapturedIds:snapshot.ownCapturedIds,opponentCapturedIds:snapshot.opponentCapturedIds,
+  deck:engine?.masterDeck||[]});
+ const bankTwoTurns=bankAgainstTwoTurnThreat({
+  opponentScore:context.opponentScore,playerScore:context.playerScore,
+  hasMatch:!!nextMatch,remainingHand:context.hand.length,
+  publicOneTurnCeiling:maximum,opponentCanFinish:enumerated?.opponentCanFinish===true
+ });
  const firstPoopGo=firstPoopEarlyGo({
   formula:$('decisionText')?.textContent||'',
   remainingDeck:Number(String($('deckCount')?.textContent||$('deckCountTop')?.textContent||'').match(/\d+/)?.[0]||0),
@@ -394,7 +495,7 @@ function adjust(){
   riskDecision(evidence,{goCount:context.goCount,opponentScore:context.opponentScore}):null);
  const verifiedSafe=checked.hasMatch&&context.hand.length>0&&
   Number.isInteger(maximum)&&maximum<7&&context.goCount<=1&&!checked.urgentThreat;
- const result=(firstPoopGo?'go':null)||fromRisk||
+ const result=(firstPoopGo?'go':null)||(bankTwoTurns?'stop':null)||fromRisk||
   (evidence?original:verifiedSafe?'go':checked.lowRisk?'go':
    !checked.urgentThreat&&context.opponentScore<=2&&context.goCount<=1&&learned?learned:original);
  if(result!==original){
@@ -404,7 +505,10 @@ function adjust(){
  const coachText=$('trainingCoachText');
  const locale=document.documentElement.lang;
  const riskText=riskCopy[locale]||riskCopy.en;
- if(coachText&&firstPoopGo){
+ if(coachText&&bankTwoTurns){
+  const explanation=twoTurnStopReason(locale,context.opponentScore,context.playerScore);
+  if(coachText.textContent!==explanation)coachText.textContent=explanation;
+ }else if(coachText&&firstPoopGo){
   const explanation=firstPoopCopy[locale]||firstPoopCopy.en;
   if(coachText.textContent!==explanation)coachText.textContent=explanation;
  }else if(coachText&&fromEnumerated&&enumerated){
@@ -422,6 +526,16 @@ function adjust(){
  }else if(result!==original&&(verifiedSafe||checked.lowRisk)&&coachText){
   coachText.textContent=verifiedSafe?
    (safeCopy[locale]||safeCopy.en)(maximum):copy[locale]||copy.en;
+ }
+ if(coachText&&result==='go'&&nextMatch&&!firstPoopGo){
+  const label=id=>root.GoStopDevTrainingCardLabels?.label?.(id,engine?.masterDeck||[],locale)||
+   (NEXT_TURN_MONTHS[nextMatch.month-1]||'Matching')+' card';
+  const explanation=goWithMatchingCardReason(locale,nextMatch,{
+   opponentCeiling:enumerated?.opponentCeiling??maximum,
+   opponentCanFinish:enumerated?.opponentCanFinish===true,
+   handName:label(nextMatch.handId),floorName:label(nextMatch.floorId)
+  });
+  if(explanation&&coachText.textContent!==explanation)coachText.textContent=explanation;
  }
 }
 const observer=new MutationObserver(()=>{if(dialog.open)adjust();});

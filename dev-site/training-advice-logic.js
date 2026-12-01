@@ -332,7 +332,7 @@ const COMPARE_COPY={
    return globalThis.GoStopDevTrainingSafeTwoTable?.explain?.(r.alternative.month,'en')||'';
   if(r.alternative.secured&&!r.selected.secured){
    const family=lockedName(r);
-   return 'All four '+family+' cards are accounted for, so the computer cannot take the '+family+' card on the table. Take '+(CAPTURE_FAMILIES[r.selected.month-1]||'the other card')+' first.';
+   return family+' is locked in for you. The computer cannot take the '+family+' card on the table. Take '+(CAPTURE_FAMILIES[r.selected.month-1]||'the other card')+' first.';
   }
   if(r.selected.secured&&r.alternative.secured){
    if(r.preferNow)return 'Both '+first+' and '+other+' are secured. Take '+first+
@@ -350,7 +350,7 @@ const COMPARE_COPY={
   if(r.alternative.safeToWait&&!r.selected.safeToWait)
    return globalThis.GoStopDevTrainingSafeTwoTable?.explain?.(r.alternative.month,'ko')||'';
   if(r.alternative.secured&&!r.selected.secured)
-   return lockedName(r)+' 패 네 장이 모두 확인되어 상대가 바닥의 '+lockedName(r)+' 패를 가져갈 수 없습니다. '+(CAPTURE_FAMILIES[r.selected.month-1]||'다른')+' 패를 먼저 먹으세요.';
+   return lockedName(r)+' 패는 내 몫으로 확보되어 상대가 바닥에서 먼저 먹을 수 없습니다. '+(CAPTURE_FAMILIES[r.selected.month-1]||'다른')+' 패를 먼저 먹으세요.';
   if(r.selected.secured&&r.alternative.secured)return '두 패 모두 확보된 상태이므로 나중에도 먹을 수 있습니다.';
   if(r.selected.birdieOpportunity&&!r.alternative.birdieOpportunity)return '고도리 5점을 노릴 수 있는 새 그림패를 먼저 먹으세요. '+b+'는 나중에 먹을 수 있습니다.';
   return '';
@@ -359,7 +359,7 @@ const COMPARE_COPY={
   if(r.alternative.safeToWait&&!r.selected.safeToWait)
    return globalThis.GoStopDevTrainingSafeTwoTable?.explain?.(r.alternative.month,'es')||'';
   if(r.alternative.secured&&!r.selected.secured)
-   return 'Las cuatro cartas de '+lockedName(r)+' están visibles, así que el rival no puede tomar su carta de la mesa. Captura primero '+(CAPTURE_FAMILIES[r.selected.month-1]||'la otra carta')+'.';
+   return lockedName(r)+' está reservada para ti; el rival no puede tomar esa carta de la mesa. Captura primero '+(CAPTURE_FAMILIES[r.selected.month-1]||'la otra carta')+'.';
   if(r.selected.secured&&r.alternative.secured)return 'Ambas capturas están aseguradas y pueden esperar.';
   if(r.selected.birdieOpportunity&&!r.alternative.birdieOpportunity)return 'Captura primero el pájaro para conservar la opción de 5-BIRDIES; '+b+' puede esperar.';
   return '';
@@ -368,7 +368,7 @@ const COMPARE_COPY={
   if(r.alternative.safeToWait&&!r.selected.safeToWait)
    return globalThis.GoStopDevTrainingSafeTwoTable?.explain?.(r.alternative.month,'fr')||'';
   if(r.alternative.secured&&!r.selected.secured)
-   return 'Les quatre cartes '+lockedName(r)+' sont visibles : l’adversaire ne peut pas prendre celle de la table. Prenez d’abord '+(CAPTURE_FAMILIES[r.selected.month-1]||'l’autre carte')+'.';
+   return lockedName(r)+' vous est réservée; l’adversaire ne peut pas prendre cette carte sur la table. Prenez d’abord '+(CAPTURE_FAMILIES[r.selected.month-1]||'l’autre carte')+'.';
   if(r.selected.secured&&r.alternative.secured)return 'Les deux prises sont assurées et peuvent attendre.';
   if(r.selected.birdieOpportunity&&!r.alternative.birdieOpportunity)return 'Prenez l’oiseau pour conserver la possibilité des 5-BIRDIES ; '+b+' peut attendre.';
   return '';
@@ -377,7 +377,7 @@ const COMPARE_COPY={
   if(r.alternative.safeToWait&&!r.selected.safeToWait)
    return globalThis.GoStopDevTrainingSafeTwoTable?.explain?.(r.alternative.month,'de')||'';
   if(r.alternative.secured&&!r.selected.secured)
-   return 'Alle vier '+lockedName(r)+'-Karten sind bekannt; der Gegner kann die '+lockedName(r)+'-Karte auf dem Tisch nicht nehmen. Nimm zuerst '+(CAPTURE_FAMILIES[r.selected.month-1]||'die andere Karte')+'.';
+   return lockedName(r)+' ist für dich gesichert; der Gegner kann die '+lockedName(r)+'-Karte auf dem Tisch nicht nehmen. Nimm zuerst '+(CAPTURE_FAMILIES[r.selected.month-1]||'die andere Karte')+'.';
   if(r.selected.secured&&r.alternative.secured)return 'Beide Fänge sind gesichert und können warten.';
   if(r.selected.birdieOpportunity&&!r.alternative.birdieOpportunity)return 'Sichere zuerst den Vogel, um die Möglichkeit auf 5-BIRDIES zu behalten; '+b+' kann warten.';
   return '';
@@ -386,7 +386,7 @@ const COMPARE_COPY={
   if(r.alternative.safeToWait&&!r.selected.safeToWait)
    return globalThis.GoStopDevTrainingSafeTwoTable?.explain?.(r.alternative.month,'ja')||'';
   if(r.alternative.secured&&!r.selected.secured)
-   return lockedName(r)+'の4枚はすべて確認できるため、相手は場の'+lockedName(r)+'を取れません。先に'+(CAPTURE_FAMILIES[r.selected.month-1]||'もう一方')+'を取りましょう。';
+   return lockedName(r)+'は自分の取り札として確保されています。相手は場の'+lockedName(r)+'を先に取れません。先に'+(CAPTURE_FAMILIES[r.selected.month-1]||'もう一方')+'を取りましょう。';
   if(r.selected.secured&&r.alternative.secured)return 'どちらの組も確保されているので後から取れます。';
   if(r.selected.birdieOpportunity&&!r.alternative.birdieOpportunity)return '五鳥（5-BIRDIES）の可能性を残すため鳥の札を先に取りましょう。'+b+'は後回しにできます。';
   return '';
@@ -395,7 +395,7 @@ const COMPARE_COPY={
   if(r.alternative.safeToWait&&!r.selected.safeToWait)
    return globalThis.GoStopDevTrainingSafeTwoTable?.explain?.(r.alternative.month,'zh')||'';
   if(r.alternative.secured&&!r.selected.secured)
-   return lockedName(r)+'的四张牌都已确认，对手无法拿走桌上的'+lockedName(r)+'牌。先收'+(CAPTURE_FAMILIES[r.selected.month-1]||'另一张')+'牌。';
+   return lockedName(r)+'已经为你锁定，对手无法抢先拿走桌上的'+lockedName(r)+'牌。先收'+(CAPTURE_FAMILIES[r.selected.month-1]||'另一张')+'牌。';
   if(r.selected.secured&&r.alternative.secured)return '两组牌都已锁定，可以稍后再收。';
   if(r.selected.birdieOpportunity&&!r.alternative.birdieOpportunity)return '先收鸟牌，保留凑成 5-BIRDIES 的机会；'+b+'可以稍后再收。';
   return '';
