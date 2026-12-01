@@ -189,6 +189,25 @@ function publicGoStopRisk({deck=[],floorIds=[],ownHandIds=[],ownCapturedIds=[],
 // Complete next-turn play/draw candidate enumeration (rather than only
 // captures that are already paired on the floor). Godori, stripe sets,
 // jjok, ttadak, stack, sweep and Bomb are scored against the full set.
+// With an empty table and a two-point (or lower) opponent, the exhaustive
+// unknown-hand evaluator can enumerate extremely rare Jjok/draw pairs as
+// "possible wins". Such an optimistic ceiling is not a credible prediction.
+function emptyFloorLowThreatGo({floorIds=[],opponentScore=0,playerScore=0,
+ goCount=0,remainingDeck=0,opponentWinChance=0}={}){
+ return Array.isArray(floorIds)&&floorIds.length===0&&
+  opponentScore>=0&&opponentScore<=2&&playerScore>=7&&goCount<=1&&
+  remainingDeck>=2&&Number.isFinite(opponentWinChance)&&opponentWinChance<0.15;
+}
+const EMPTY_FLOOR_GO_COPY=Object.freeze({
+ en:'GO. The computer has no matching table card to capture, and its low score does not justify stopping based only on a speculative play/draw combination. Future draws can change the risk.',
+ ko:'고를 추천합니다. 상대가 지금 바닥에서 맞춰 먹을 패가 없고 점수도 낮습니다. 드문 패 뒤집기 가능성만으로 스톱하지 마세요.',
+ es:'GO. El rival no puede capturar una pareja de la mesa ahora. Su baja puntuación no justifica STOP solo por una combinación hipotética.',
+ fr:'GO. L’adversaire n’a aucune paire à capturer sur la table. Son score bas ne justifie pas STOP sur une combinaison hypothétique.',
+ de:'GO. Der Gegner hat derzeit keine passende Tischkarte. Sein niedriger Punktestand rechtfertigt STOP nicht allein aufgrund eines hypothetischen Zuges.',
+ ja:'ゴー。場に相手が取れる組み合わせはなく、得点も低い状態です。推測上の引きだけでストップしません。',
+ zh:'继续。目前场上没有对手可配对收取的牌，其分数较低，不应仅凭假设性的出牌组合停止。'
+});
+const emptyFloorReason=(locale='en')=>EMPTY_FLOOR_GO_COPY[locale]||EMPTY_FLOOR_GO_COPY.en;
 function decideEnumerated(risk,{goCount=0,opponentScore=0,playerScore=0}={}){
  if(!risk)return null;
  if(risk.opponentCanFinish){
@@ -197,7 +216,7 @@ function decideEnumerated(risk,{goCount=0,opponentScore=0,playerScore=0}={}){
   // public-card winning route merely because our hypothetical scoring
   // estimate is numerically higher. Those independent estimates do not
   // model the opponent removing our intended table match first.
-  if(opponentScore>=6&&playerScore>=7)return 'stop';
+  if(opponentScore>=5&&playerScore>=7)return 'stop';
   if(goCount<3&&risk.ownCanScore&&
      (risk.ownProtectedScoring||risk.ownScoreChance>.93)&&
      risk.ownScoreChance>.75&&risk.ownScoreChance>risk.opponentWinChance+.25)return 'go';
@@ -284,7 +303,7 @@ const modelChoice=(model,context)=>{
  const delta=score('go')-score('stop');
  return Math.abs(delta)>=.45?(delta>0?'go':'stop'):null;
 };
-const api=Object.freeze({evaluate,modelChoice,matches,opponentNextTurnCeiling,publicGoStopRisk,riskDecision,probabilityNoMatch,decideEnumerated,enumeratedReason,nearWinBankReason,firstPoopEarlyGo});
+const api=Object.freeze({evaluate,modelChoice,matches,opponentNextTurnCeiling,publicGoStopRisk,riskDecision,probabilityNoMatch,decideEnumerated,enumeratedReason,nearWinBankReason,emptyFloorLowThreatGo,emptyFloorReason,firstPoopEarlyGo});
 root.GoStopDevGoStopLogic=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 if(!/^(?:gostop-dev(?:-[a-z0-9-]+)?\.vercel\.app|localhost|127\.0\.0\.1)$/.test(root.location?.hostname||''))return;
@@ -361,7 +380,13 @@ function adjust(){
   opponentCanFinish:enumerated?.opponentCanFinish===true||
    (Number.isFinite(evidence?.opponentCeiling)&&evidence.opponentCeiling>=7)
  });
- const fromEnumerated=decideEnumerated(enumerated,{
+ const emptyFloorGo=emptyFloorLowThreatGo({
+  floorIds:snapshot.floorIds,opponentScore:context.opponentScore,
+  playerScore:context.playerScore,goCount:context.goCount,
+  remainingDeck:Number(String($('deckCount')?.textContent||$('deckCountTop')?.textContent||'').match(/\\d+/)?.[0]||0),
+  opponentWinChance:enumerated?.opponentWinChance
+ });
+ const fromEnumerated=emptyFloorGo?'go':decideEnumerated(enumerated,{
   goCount:context.goCount,opponentScore:context.opponentScore,
   playerScore:context.playerScore
  });
@@ -384,8 +409,8 @@ function adjust(){
   if(coachText.textContent!==explanation)coachText.textContent=explanation;
  }else if(coachText&&fromEnumerated&&enumerated){
   const imminentBank=fromEnumerated==='stop'&&enumerated.opponentCanFinish&&
-   context.opponentScore>=6&&context.playerScore>=7;
-  const explanation=imminentBank?
+   context.opponentScore>=5&&context.playerScore>=7;
+  const explanation=emptyFloorGo?emptyFloorReason(locale):imminentBank?
    nearWinBankReason(locale,context.opponentScore,context.playerScore):
    enumeratedReason(enumerated,fromEnumerated,snapshot.opponentCapturedIds,engine.masterDeck);
   if(coachText.textContent!==explanation)coachText.textContent=explanation;
