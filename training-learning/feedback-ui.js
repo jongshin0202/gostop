@@ -72,8 +72,11 @@ const GUEST_COPY={
 };
 const $=id=>document.getElementById(id);
 const locale=()=>TEXT[document.documentElement.lang]||TEXT.en;
-const enabled=()=>localStorage.getItem(ENABLE_KEY)!=='false';
 const verifiedAccount=()=>!!approvedEmail&&String(globalThis.GoStopRanked?.getAccount?.()?.email||'').trim().toLowerCase()===approvedEmail;
+// Only the one authorized development expert sees disagreement prompts, game
+// reviews, countdowns or training-completion controls. Other players still
+// receive the same game advice and read-only activated weight inference.
+const enabled=()=>verifiedAccount()&&localStorage.getItem(ENABLE_KEY)!=='false';
 // The real GoStopEngine exports masterDeck as an ARRAY. Test-only adapters can
 // expose a function. Support both without changing or monkey-patching game code.
 const sourceDeck=globalThis.GoStopEngine?.masterDeck;
@@ -960,6 +963,7 @@ Object.defineProperty(globalThis,'GoStopTrainingFeedbackDev',{value:Object.freez
   goStopModelExamples:serverGoStopExamples,serverReady,lastError,
   storage:'development-cloudflare',pendingUploads:pendingUploads.size,reviewing,reviewItems:reviewState?.items?.length||0,removedReviews:removedReviews.size}),
  exportFeedback:async()=>JSON.stringify((await cloud.history()).feedback),
+ ensureAccount:checkAccount,
  refresh:syncStatus,
  disable:()=>localStorage.setItem(ENABLE_KEY,'false'),
  enable:()=>localStorage.setItem(ENABLE_KEY,'true')
