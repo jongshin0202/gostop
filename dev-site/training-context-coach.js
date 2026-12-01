@@ -175,7 +175,7 @@ function updateCopy(){
  // Leave more complex protected overrides and multi-option comparisons intact.
  if(normalMove&&handId&&possibleFloor&&floorMatch&&!rec.riskOverride&&
     !rec.bombBlankOverride&&!rec.familyPriority&&!rec.safeTwoPriority&&
-    captureOptions.length===1){
+    captureOptions.some(c=>c.handId===handId&&c.floorId===possibleFloor)){
   const immediate=logic.immediateStripePointReason?.(
    handId,possibleFloor,v,deck,globalThis.GoStopEngine?.scorePlayer,locale(),
    cardName(handId),cardName(possibleFloor));
