@@ -66,3 +66,47 @@ test('invalid scoring results never justify a warning or an unsupported recommen
  assert.equal(risk.evidence,null);
  assert.equal(logic.riskyDiscardCopy('Cherry Single','Iris Single',risk,'en'),null);
 });
+
+test('owner case: safer Daisy Sake Cup discard explains that it is locked in for next turn',()=>{
+ const state={
+  hand:['m9-1','m9-2','m4-2'],
+  floor:['m1-2','m12-4'],
+  humanCaptured:['m9-3','m9-4'],
+  computerCaptured:['m1-3','m2-3','m3-3','m5-3','m6-3','m7-3',
+   'm8-3','m10-3','m11-2']
+ };
+ const result=logic.safestDiscard(state,deck,engine.scorePlayer);
+ assert.equal(result?.choice?.cardId,'m9-1');
+ const risk=logic.discardDanger('m4-2',state,deck,engine.scorePlayer);
+ assert.ok(risk.maximumGain>0,'discarding Vine Plain Stripe should offer Singles scoring risk');
+ assert.equal(logic.securedDiscard({...state,cardId:'m9-1'}),true);
+ const locked=logic.lockedDiscardReason('m9-1',state,deck,'en','Daisy Sake Cup');
+ assert.match(locked,/Daisy Sake Cup is locked in/);
+ assert.match(locked,/your other Daisy card/);
+ assert.match(locked,/next turn/);
+ const riskText=logic.riskyDiscardCopy('Daisy Sake Cup','Vine Plain Stripe',
+  risk,'en','Vine Single');
+ assert.match(riskText,/Discard Daisy Sake Cup instead/);
+ assert.match(riskText,/Vine Single/);
+ const combined=riskText+' '+locked;
+ assert.match(combined,/Daisy Sake Cup is locked in/);
+ assert.match(combined,/next turn/);
+});
+test('locked-in discard wording is gated by complete visible family and translated',()=>{
+ const state={
+  hand:['m9-1','m9-2'],floor:['m1-3'],
+  humanCaptured:['m9-3'],computerCaptured:['m9-4']
+ };
+ for(const language of ['en','ko','es','fr','de','ja','zh']){
+  const copy=logic.lockedDiscardReason('m9-1',state,deck,language,'Daisy Sake Cup');
+  assert.ok(copy&&copy.includes('Daisy Sake Cup'),language);
+ }
+ assert.equal(logic.lockedDiscardReason('m9-1',
+  {...state,computerCaptured:[]},deck,'en','Daisy Sake Cup'),null);
+ assert.equal(logic.lockedDiscardReason('m9-1',
+  {...state,floor:['m9-3'],humanCaptured:[]},deck,'en','Daisy Sake Cup'),null);
+ assert.equal(logic.lockedDiscardReason('m9-1',
+  {...state,hand:['m9-1']},deck,'en','Daisy Sake Cup'),null);
+ const invalidDeck=deck.filter(card=>card.id!=='m9-4');
+ assert.equal(logic.lockedDiscardReason('m9-1',state,invalidDeck,'en','Daisy Sake Cup'),null);
+});

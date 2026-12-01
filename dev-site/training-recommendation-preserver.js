@@ -276,7 +276,11 @@ function saferDiscardOverride(currentHandId,currentFloorId){
  const copy=logic.riskyDiscardCopy(label(best.cardId),label(currentHandId),original,
   lang,label(original.evidence.matchingId));
  if(!copy)return null;
- return {handId:best.cardId,floorId:null,riskOverride:true,text:copy};
+ // Only describe a recoverable discard when all four family cards are
+ // visibly accounted for. Never infer a guarantee from hidden opponent cards.
+ const secured=logic.lockedDiscardReason?.(best.cardId,visible,deck,lang,label(best.cardId));
+ return {handId:best.cardId,floorId:null,riskOverride:true,
+  text:secured?copy+' '+secured:copy};
 }
 
 function reset(){
