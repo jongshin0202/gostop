@@ -323,6 +323,10 @@ function saferDiscardOverride(currentHandId,currentFloorId){
 }
 
 function reset(){
+ // Remove extra highlights added by the equivalent-target presentation only.
+ floor.querySelectorAll('.dev-training-equivalent-target').forEach(el=>{
+  el.classList.remove('dev-training-equivalent-target','training-recommended');
+ });
  restoreBombHalos();
  hand.querySelectorAll('.dev-training-bomb-group').forEach(el=>el.classList.remove('dev-training-bomb-group'));
  lock=null;
@@ -397,6 +401,15 @@ function sync(){
    lock={handSignature:sig,floorSignature:tableSig,hand:corrective?.handId||recommendation.dataset.cardId,
     floor:corrective?.floorId||recommendedFloor?.dataset.cardId||null,
     title:originalTitle,text:corrective?.text||originalText,ppeokOverride:!!corrective?.stackCardIds,shakenOverride:!!(corrective&&!corrective.stackCardIds&&!corrective.riskOverride&&!corrective.blankOverride&&!corrective.familyPriority&&!corrective.safeTwoPriority&&!corrective.modelPriority&&!corrective.bombPriority),riskOverride:!!corrective?.riskOverride,blankOverride:!!corrective?.blankOverride,familyPriority:!!corrective?.familyPriority,safeTwoPriority:!!corrective?.safeTwoPriority,modelPriority:!!corrective?.modelPriority,bombPriority:!!corrective?.bombPriority,bombIds:corrective?.bombIds||[]};
+   const logic=globalThis.GoStopDevTrainingAdviceLogic;
+   if(!lock.bombPriority&&!lock.ppeokOverride&&!lock.blankOverride&&!lock.safeTwoPriority){
+    const equal=logic?.equivalentFloorTargets?.(lock.hand,lock.floor,bombVisible(),globalThis.GoStopEngine?.masterDeck||[])||[];
+    if(equal.length===2){
+     lock.equivalentTargets=equal;
+     lock.familyPriority=true; // preserve precise copy against generic context rewriting
+     lock.text=logic.equivalentFloorCopy(cardLabel(lock.hand),cardLabel(lock.floor),document.documentElement.lang||'en');
+    }
+   }
    document.documentElement.classList.add(SCOPE);
   }
  }
@@ -426,7 +439,8 @@ function sync(){
  });
  if(recommendedHand&&!recommendedHand.classList.contains('matchable'))recommendedHand.classList.add('matchable');
  floor.querySelectorAll('.floor-card.training-recommended[data-card-id]').forEach(el=>{
-  if(el.dataset.cardId!==lock.floor)el.classList.remove('training-recommended');
+  if(el.dataset.cardId!==lock.floor&&!lock.equivalentTargets?.includes(el.dataset.cardId))
+   el.classList.remove('training-recommended');
  });
  for(const el of hand.querySelectorAll('.hand-card[data-card-id]')){
   const member=!!lock.bombPriority&&lock.bombIds.includes(el.dataset.cardId);
@@ -434,9 +448,13 @@ function sync(){
    el.classList.toggle('dev-training-bomb-group',member);
  }
  syncBombHalos(recommendedHand);
- if(lock.floor){
-  const recommendedFloor=floor.querySelector('.floor-card[data-card-id="'+lock.floor+'"]');
-  if(recommendedFloor&&!recommendedFloor.classList.contains('training-recommended'))recommendedFloor.classList.add('training-recommended');
+ for(const id of lock.equivalentTargets||[lock.floor]){
+  if(!id)continue;
+  const recommendedFloor=floor.querySelector('.floor-card[data-card-id="'+id+'"]');
+  if(!recommendedFloor)continue;
+  if(id!==lock.floor&&!recommendedFloor.classList.contains('dev-training-equivalent-target'))
+   recommendedFloor.classList.add('dev-training-equivalent-target');
+  if(!recommendedFloor.classList.contains('training-recommended'))recommendedFloor.classList.add('training-recommended');
  }
 }
 function markBombTransition(cardId){
@@ -497,7 +515,7 @@ document.addEventListener('click',event=>{
 Object.defineProperty(globalThis,'GoStopTrainingRecommendationDev',{value:Object.freeze({
  getStatus:()=>({active:trainingActive,locked:!!lock,
   hand:lock?.blankOverride?null:lock?.hand||null,floor:lock?.floor||null,
-  bombPriority:!!lock?.bombPriority,bombIds:lock?.bombIds||[],bombTransition:!!bombTransition,
+  equivalentTargets:lock?.equivalentTargets||[],bombPriority:!!lock?.bombPriority,bombIds:lock?.bombIds||[],bombTransition:!!bombTransition,
   text:lock?.text||null,ppeokOverride:!!lock?.ppeokOverride,riskOverride:!!lock?.riskOverride,bombBlankOverride:!!lock?.blankOverride,familyPriority:!!lock?.familyPriority,safeTwoPriority:!!lock?.safeTwoPriority,modelPriority:!!lock?.modelPriority}), // diagnostic only, not local persistence
 }),configurable:true});
 })();

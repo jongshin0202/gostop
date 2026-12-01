@@ -22,7 +22,7 @@ function securedDiscard({cardId,hand=[],floor=[],humanCaptured=[],computerCaptur
 // is in our hand and all remaining family cards are already captured. This
 // does NOT assume opponent cards or future deck order.
 const LOCKED_DISCARD_COPY=Object.freeze({
- en:(name,family)=>name+' is locked in: your other '+family+' card lets you capture it next turn.',
+ en:(name,family)=>name+' is locked in and secured: your other '+family+' card lets you capture it next turn.',
  ko:(name,family)=>name+'은 확보된 패입니다. 손에 남은 '+family+' 패로 다음 차례에 다시 먹을 수 있습니다.',
  es:(name,family)=>name+' está asegurada: tu otra carta de '+family+' permite recuperarla en el siguiente turno.',
  fr:(name,family)=>name+' est sécurisée : votre autre carte '+family+' permet de la reprendre au prochain tour.',
@@ -180,19 +180,31 @@ function discardDanger(cardId,visible={},deck=[],scorePlayer=null){
   maximumGain=gain;
   const [category,pointKey,countKey]=categories.find(([,pts])=>
    after[pts]>before[pts])||['other','total','total'];
+  const setComplete=(cards,set,months)=>months.every(month=>cards.some(c=>c.month===month&&c.ribbonSet===set));
+  const combined=[...caught,candidate,matching];
+  const breakdown=[];
+  for(const [name,pts,count] of categories){
+   let delta=after[pts]-before[pts];
+   if(name==='pictures'&&!before.godori&&after.godori){
+    breakdown.push({category:'godori',points:5});delta-=5;
+   }
+   if(name==='stripes')for(const [set,months] of Object.entries(STRIPE_MONTHS)){
+    if(!setComplete(caught,set,months)&&setComplete(combined,set,months)){
+     breakdown.push({category:set,points:3});delta-=3;
+    }
+   }
+   if(delta)breakdown.push({category:name,points:delta,afterCount:after[count],beforeCount:before[count]});
+  }
   evidence={matchingId:matching.id,category,afterCount:after[countKey],
-   beforeCount:before[countKey],pointsGained:gain,
+   beforeCount:before[countKey],pointsGained:gain,breakdown,
    opponentScoringMode:after.gukjinMode};
  }
  // A warning requires a reproducible scoring path: one concrete possible
  // matching card and a positive difference with the real game's scorer.
  if(!evidence||maximumGain<=0)return {...empty,reachable:true};
- const blue=candidate.ribbonSet==='blue'&&caught.filter(c=>c.ribbonSet==='blue').length>=2;
- const red=candidate.ribbonSet==='red'&&caught.filter(c=>c.ribbonSet==='red').length>=2;
- const grass=candidate.ribbonSet==='grass'&&caught.filter(c=>c.ribbonSet==='grass').length>=2;
- const birds=!!candidate.flags?.includes('godori')&&
-  caught.filter(c=>c.flags?.includes('godori')).length>=2;
- const bright=candidate.type==='bright'&&caught.filter(c=>c.type==='bright').length>=2;
+ const has=category=>evidence.breakdown.some(x=>x.category===category&&x.points>0);
+ const blue=has('blue'),red=has('red'),grass=has('grass'),birds=has('godori');
+ const bright=has('brights')&&evidence.breakdown.some(x=>x.category==='brights'&&x.afterCount>=3);
  return {cardId,maximumGain,reachable:true,
   critical:blue||red||grass||birds||bright||maximumGain>=3,
   bonus:blue?'blue':red?'red':grass?'grass':birds?'godori':bright?'bright':null,
@@ -267,9 +279,18 @@ function riskyDiscardCopy(chosenName,rejectedName,risk={},locale='en',matchingNa
  const t=DANGER_COPY[locale]||DANGER_COPY.en;
  const local=RISK_LABELS[locale]||RISK_LABELS.en;
  const points=risk.maximumGain===1?'1 point':risk.maximumGain+' points';
- const reason=t[risk.bonus]||
-  (e.category==='other'?null:e.afterCount+' '+(local[e.category]||e.category)+
-   (locale==='en'?' for '+points:' ('+points+')'));
+ const contributions=Array.isArray(e.breakdown)?e.breakdown:[];
+ const formatPoints=n=>n===1?'1 point':n+' points';
+ const multi=contributions.length>1&&contributions.reduce((sum,x)=>sum+x.points,0)===risk.maximumGain;
+ const reason=multi?contributions.map(part=>{
+  if(t[part.category])return t[part.category];
+  if(locale==='en')return (part.points<0?'lose ':'')+formatPoints(Math.abs(part.points))+
+   ' from '+(local[part.category]||part.category)+(part.afterCount===undefined?'':' ('+part.afterCount+' '+(local[part.category]||part.category)+')');
+  return (local[part.category]||part.category)+' ('+(part.points>0?'+':'')+part.points+')';
+ }).join(' + ')+(locale==='en'?' (total gain: '+points+')':' = +'+risk.maximumGain):
+  (t[risk.bonus]||
+   (e.category==='other'?null:e.afterCount+' '+(local[e.category]||e.category)+
+    (locale==='en'?' for '+points:' ('+points+')')));
  if(!reason)return null;
  const source=matchingName||(locale==='en'?'a matching card':rejectedName);
  return local.format(chosenName,rejectedName,source,reason);
@@ -338,7 +359,7 @@ const COMPARE_COPY={
    if(r.preferNow)return 'Both '+first+' and '+other+' are secured. Take '+first+
     ' first to build '+(r.selected.pi>r.alternative.pi?'Singles':'points')+
     ' sooner; '+other+' remains available.';
-   return 'Both '+first+' and '+other+' are secured. Either capture can wait.';
+   return 'Both '+first+' and '+other+' are locked in and secured.';
   }
   if(r.selected.birdieOpportunity&&!r.alternative.birdieOpportunity)
    return 'Capture the Bird Picture to preserve a possible 5-BIRDIES set; '+other+' can wait.';
@@ -351,7 +372,7 @@ const COMPARE_COPY={
    return globalThis.GoStopDevTrainingSafeTwoTable?.explain?.(r.alternative.month,'ko')||'';
   if(r.alternative.secured&&!r.selected.secured)
    return lockedName(r)+' 패는 내 몫으로 확보되어 상대가 바닥에서 먼저 먹을 수 없습니다. '+(CAPTURE_FAMILIES[r.selected.month-1]||'다른')+' 패를 먼저 먹으세요.';
-  if(r.selected.secured&&r.alternative.secured)return '두 패 모두 확보된 상태이므로 나중에도 먹을 수 있습니다.';
+  if(r.selected.secured&&r.alternative.secured)return '두 패 모두 확보되어 있습니다.';
   if(r.selected.birdieOpportunity&&!r.alternative.birdieOpportunity)return '고도리 5점을 노릴 수 있는 새 그림패를 먼저 먹으세요. '+b+'는 나중에 먹을 수 있습니다.';
   return '';
  },
@@ -360,7 +381,7 @@ const COMPARE_COPY={
    return globalThis.GoStopDevTrainingSafeTwoTable?.explain?.(r.alternative.month,'es')||'';
   if(r.alternative.secured&&!r.selected.secured)
    return lockedName(r)+' está reservada para ti; el rival no puede tomar esa carta de la mesa. Captura primero '+(CAPTURE_FAMILIES[r.selected.month-1]||'la otra carta')+'.';
-  if(r.selected.secured&&r.alternative.secured)return 'Ambas capturas están aseguradas y pueden esperar.';
+  if(r.selected.secured&&r.alternative.secured)return 'Ambas capturas están aseguradas.';
   if(r.selected.birdieOpportunity&&!r.alternative.birdieOpportunity)return 'Captura primero el pájaro para conservar la opción de 5-BIRDIES; '+b+' puede esperar.';
   return '';
  },
@@ -369,7 +390,7 @@ const COMPARE_COPY={
    return globalThis.GoStopDevTrainingSafeTwoTable?.explain?.(r.alternative.month,'fr')||'';
   if(r.alternative.secured&&!r.selected.secured)
    return lockedName(r)+' vous est réservée; l’adversaire ne peut pas prendre cette carte sur la table. Prenez d’abord '+(CAPTURE_FAMILIES[r.selected.month-1]||'l’autre carte')+'.';
-  if(r.selected.secured&&r.alternative.secured)return 'Les deux prises sont assurées et peuvent attendre.';
+  if(r.selected.secured&&r.alternative.secured)return 'Les deux prises sont assurées.';
   if(r.selected.birdieOpportunity&&!r.alternative.birdieOpportunity)return 'Prenez l’oiseau pour conserver la possibilité des 5-BIRDIES ; '+b+' peut attendre.';
   return '';
  },
@@ -378,7 +399,7 @@ const COMPARE_COPY={
    return globalThis.GoStopDevTrainingSafeTwoTable?.explain?.(r.alternative.month,'de')||'';
   if(r.alternative.secured&&!r.selected.secured)
    return lockedName(r)+' ist für dich gesichert; der Gegner kann die '+lockedName(r)+'-Karte auf dem Tisch nicht nehmen. Nimm zuerst '+(CAPTURE_FAMILIES[r.selected.month-1]||'die andere Karte')+'.';
-  if(r.selected.secured&&r.alternative.secured)return 'Beide Fänge sind gesichert und können warten.';
+  if(r.selected.secured&&r.alternative.secured)return 'Beide Fänge sind gesichert.';
   if(r.selected.birdieOpportunity&&!r.alternative.birdieOpportunity)return 'Sichere zuerst den Vogel, um die Möglichkeit auf 5-BIRDIES zu behalten; '+b+' kann warten.';
   return '';
  },
@@ -387,7 +408,7 @@ const COMPARE_COPY={
    return globalThis.GoStopDevTrainingSafeTwoTable?.explain?.(r.alternative.month,'ja')||'';
   if(r.alternative.secured&&!r.selected.secured)
    return lockedName(r)+'は自分の取り札として確保されています。相手は場の'+lockedName(r)+'を先に取れません。先に'+(CAPTURE_FAMILIES[r.selected.month-1]||'もう一方')+'を取りましょう。';
-  if(r.selected.secured&&r.alternative.secured)return 'どちらの組も確保されているので後から取れます。';
+  if(r.selected.secured&&r.alternative.secured)return 'どちらの組も確保されています。';
   if(r.selected.birdieOpportunity&&!r.alternative.birdieOpportunity)return '五鳥（5-BIRDIES）の可能性を残すため鳥の札を先に取りましょう。'+b+'は後回しにできます。';
   return '';
  },
@@ -396,7 +417,7 @@ const COMPARE_COPY={
    return globalThis.GoStopDevTrainingSafeTwoTable?.explain?.(r.alternative.month,'zh')||'';
   if(r.alternative.secured&&!r.selected.secured)
    return lockedName(r)+'已经为你锁定，对手无法抢先拿走桌上的'+lockedName(r)+'牌。先收'+(CAPTURE_FAMILIES[r.selected.month-1]||'另一张')+'牌。';
-  if(r.selected.secured&&r.alternative.secured)return '两组牌都已锁定，可以稍后再收。';
+  if(r.selected.secured&&r.alternative.secured)return '两组牌都已锁定。';
   if(r.selected.birdieOpportunity&&!r.alternative.birdieOpportunity)return '先收鸟牌，保留凑成 5-BIRDIES 的机会；'+b+'可以稍后再收。';
   return '';
  }
@@ -424,6 +445,27 @@ const oneHandChoiceCopy={
   '只有这张手牌能收牌；先取普通牌，而不是彩带牌。':
   '只有这张手牌能收牌；选择高亮的桌牌。'
 };
+// Two physically distinct, identical-value table cards can be offered together.
+function equivalentFloorTargets(handId,floorId,visible={},deck=[]){
+ const hand=unique(visible.hand),floor=unique(visible.floor);
+ if(!hand.includes(handId)||!floor.includes(floorId)||monthOf(handId)!==monthOf(floorId))return [];
+ const family=deck.filter(c=>c.month===monthOf(handId)),byId=new Map(family.map(c=>[c.id,c]));
+ const targets=floor.filter(id=>byId.has(id)),held=hand.filter(id=>byId.has(id));
+ // Only the fully accounted two-hand/two-floor case is equivalent and secured.
+ if(family.length!==4||targets.length!==2||held.length!==2||new Set([...targets,...held]).size!==4)return [];
+ const signature=c=>JSON.stringify([c?.type,c?.ribbonSet||null,[...(c?.flags||[])].sort()]);
+ return signature(byId.get(targets[0]))===signature(byId.get(targets[1]))?targets:[];
+}
+const EQUAL_TARGET_COPY={
+ en:(h,f)=>'Play '+h+' onto either '+f+'. Both table cards are locked in and secured for you.',
+ ko:(h,f)=>h+'을 두 '+f+' 중 하나에 내세요. 두 바닥패 모두 내 몫으로 확보되어 있습니다.',
+ es:(h,f)=>'Juega '+h+' sobre cualquiera de las dos cartas '+f+'. Ambas están aseguradas.',
+ fr:(h,f)=>'Jouez '+h+' sur l’une des deux cartes '+f+'. Les deux vous sont réservées.',
+ de:(h,f)=>'Spiele '+h+' auf eine der beiden '+f+'-Karten. Beide sind gesichert.',
+ ja:(h,f)=>h+'を'+f+'のどちらかに出しましょう。両方とも確保されています。',
+ zh:(h,f)=>'用'+h+'配对任意一张'+f+'。两张桌牌都已为你锁定。'
+};
+function equivalentFloorCopy(h,f,locale='en'){return (EQUAL_TARGET_COPY[locale]||EQUAL_TARGET_COPY.en)(h,f);}
 function captureComparisonCopy(firstName,otherName,result,locale='en'){
  if(!result)return null;
  if(result.matchingHandCount===1&&result.selected.h===result.alternative.h&&
@@ -596,7 +638,9 @@ function safestDiscardExplanation(visible={},deck=[],scorePlayer=null,
   return warning||generic;
  }
  let reason='Discard '+name+'.';
- if(best.maximumGain===0&&safeMatch)
+ if(securedDiscard({...visible,cardId:best.cardId})) {
+  // The caller appends the precise locked-family explanation.
+ } else if(best.maximumGain===0&&safeMatch)
   reason+=' The only possible matching card is '+safeMatch+
    '; capturing this discard would not give the computer an immediate point.';
  else if(best.maximumGain===0)
@@ -609,7 +653,7 @@ function safestDiscardExplanation(visible={},deck=[],scorePlayer=null,
  return reason+' Do not discard '+rejected+'. '+(conditional||'That card could give the computer an immediate scoring advantage.');
 }
 
-const api=Object.freeze({monthOf,securedDiscard,lockedDiscardReason,trainingTripleMatchGroups,trainingBombReadyGroups,trainingBombReadyReason,trainingNormalTripleReason,familyPairTimingReason,safestDiscardExplanation,immediateStripePointReason,drawTargetScore,recommendDrawTarget,stripePotential,captureOptions,onlyCaptureOption,onlyCaptureText,discardDanger,safestDiscard,riskyDiscardCopy,captureComparison,captureComparisonCopy,discardText,recommendBombBlank,bombBlankText,bombOnlyText,T,options,cardsFor});
+const api=Object.freeze({monthOf,securedDiscard,lockedDiscardReason,trainingTripleMatchGroups,trainingBombReadyGroups,trainingBombReadyReason,trainingNormalTripleReason,familyPairTimingReason,safestDiscardExplanation,immediateStripePointReason,drawTargetScore,recommendDrawTarget,stripePotential,captureOptions,onlyCaptureOption,onlyCaptureText,discardDanger,safestDiscard,riskyDiscardCopy,captureComparison,captureComparisonCopy,equivalentFloorTargets,equivalentFloorCopy,discardText,recommendBombBlank,bombBlankText,bombOnlyText,T,options,cardsFor});
 root.GoStopDevTrainingAdviceLogic=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

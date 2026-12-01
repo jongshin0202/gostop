@@ -6,6 +6,11 @@
 'use strict';
 const analysis=root.GoStopDevTurnOutcomes;
 const ids=cards=>(cards||[]).map(c=>c.id).filter(Boolean);
+const trace=[];
+function record(entry){trace.push(Object.freeze(entry));if(trace.length>50)trace.shift();}
+function recordDecision({suggestion,decision,aiScore,humanScore,goCount,remainingHand,remainingDeck,stopValue}){
+ record({at:new Date().toISOString(),policy:suggestion?.decision?'dev-enumeration':'native-fallback',decision,reason:suggestion?.reason||'native heuristic',aiScore,humanScore,goCount,remainingHand,remainingDeck,stopValue,risk:suggestion?.risk||null});
+}
 function choose({deck=[],floor=[],ai=null,humanCaptured=[],humanHandCount=0,
  aiScore=0,humanScore=0,engine=null}={}){
  if(!analysis||!ai||!Array.isArray(ai.hand)||!ai.hand.length||!engine?.scorePlayer)return null;
@@ -30,7 +35,7 @@ function choose({deck=[],floor=[],ai=null,humanCaptured=[],humanHandCount=0,
  }
  return Object.freeze({decision,reason,risk});
 }
-const api=Object.freeze({choose});
+const api=Object.freeze({choose,recordDecision,getRecentDecisions:()=>JSON.parse(JSON.stringify(trace))});
 root.GoStopDevTrainingComputerChoice=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

@@ -136,3 +136,40 @@ test('native readiness loss invalidates stale Bomb advice with identical card ID
  await expect(page.locator('#trainingCoachText')).toContainText('A Bomb is not allowed for this family.');
  await expect(page.locator('#playerHand .matchable')).toHaveCount(1);
 });
+
+for(const viewport of [{name:'PC',width:1440,height:900},{name:'Android',width:390,height:844}]){
+ test('owner Star equivalent table targets both highlight on '+viewport.name,async({page})=>{
+  await page.setViewportSize(viewport);
+  await page.goto('/',{waitUntil:'domcontentloaded'});
+  await page.setContent(`<!doctype html><html lang="en"><body>
+   <button id="trainingModeBtn">Training</button><aside id="trainingCoachPanel" hidden>
+    <strong id="trainingCoachTitle">RECOMMENDED MOVE</strong><p id="trainingCoachText">Play Star Blue Stripe onto Star Single.</p>
+    <button id="trainingCoachDismiss">Close</button></aside>
+   <div id="playerHand"><button class="hand-card" data-card-id="m10-1">Star Picture</button>
+    <button class="hand-card" data-card-id="m10-2">Star Blue Stripe</button></div>
+   <div id="floor"><button class="floor-card" data-card-id="m10-3">Star Single</button>
+    <button class="floor-card" data-card-id="m10-4">Star Single</button></div>
+   <div id="playerCaptured"></div><div id="aiCaptured"></div></body></html>`);
+  await page.evaluate(()=>{globalThis.GoStopEngine={masterDeck:[
+   {id:'m10-1',month:10,type:'animal',flags:[]},{id:'m10-2',month:10,type:'ribbon',ribbonSet:'blue',flags:[]},
+   {id:'m10-3',month:10,type:'pi',flags:[]},{id:'m10-4',month:10,type:'pi',flags:[]}
+  ]};});
+  await page.addScriptTag({path:'dev-site/training-advice-logic.js'});
+  await page.addScriptTag({path:'dev-site/training-recommendation-preserver.js'});
+  await page.locator('#trainingModeBtn').click();
+  await page.evaluate(()=>{
+   document.querySelector('[data-card-id="m10-2"]').classList.add('matchable');
+   document.querySelector('[data-card-id="m10-3"]').classList.add('training-recommended');
+   document.getElementById('trainingCoachPanel').hidden=false;
+   globalThis.__chosen=[];
+   document.querySelectorAll('#floor button').forEach(el=>el.addEventListener('click',()=>globalThis.__chosen.push(el.dataset.cardId)));
+  });
+  await expect(page.locator('#trainingCoachText')).toContainText('onto either Star Single');
+  await expect(page.locator('#floor .training-recommended')).toHaveCount(2);
+  await expect(page.locator('#playerHand .matchable')).toHaveCount(1);
+  for(const id of ['m10-3','m10-4'])await page.locator('#floor [data-card-id="'+id+'"]').click();
+  expect(await page.evaluate(()=>globalThis.__chosen)).toEqual(['m10-3','m10-4']);
+  await page.locator('#trainingCoachDismiss').click();
+  await expect(page.locator('#floor .dev-training-equivalent-target')).toHaveCount(0);
+ });
+}
