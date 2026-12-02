@@ -18,7 +18,7 @@ export function instrumentTrainingComputerGoStop(source){
   '          aiScore:sc.total,humanScore:scorePlayer(state.human).total,engine,',
   '          humanPublic:{go:state.human.go,shakes:state.human.shakes,shakeMultiplier:state.human.shakeMultiplier,',
   '            gukjinMode:state.human.gukjinMode,firstPpeokPoints:state.human.firstPpeokPoints,lastGoScore:state.human.lastGoScore},',
-  '          nagariCarryPower:state.matchContext.nagariCarryPower',
+  '          nagariCarryPower:state.matchContext.nagariCarryPower,remainingDeck:state.deck.length',
   '        });',
   "        const explicit=suggestion?.decision==='go'||suggestion?.decision==='stop';",
   "        const decision=explicit?suggestion.decision:aiGoStopDecision(engine.projectStateForViewer(state,PLAYER_B),sc).decision;",
