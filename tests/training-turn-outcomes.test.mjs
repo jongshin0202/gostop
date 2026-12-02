@@ -162,3 +162,41 @@ test('bank comparison uses native settlement and marks unresolved branches expli
  assert.equal(last.risk.opponentBest,undefined);
  assert.doesNotMatch(JSON.stringify(last),/m8-3/);
 });
+
+test('computer normally GOes after first Poop even without immediate additional points',()=>{
+ const c=id=>engine.masterDeck.find(x=>x.id===id);
+ const ai={hand:['m1-3','m3-3','m5-3','m6-3','m7-3','m9-3','m10-3','m11-3','m12-3'].map(c),
+  captured:[],firstPpeokPoints:7,turnsTaken:1,go:0};
+ const result=computer.choose({deck:engine.masterDeck,floor:[],ai,humanCaptured:[],
+  humanHandCount:9,remainingDeck:18,aiScore:7,humanScore:0,engine});
+ assert.equal(result.risk.ownCanScore,false);
+ assert.equal(result.decision,'go');
+ assert.match(result.reason,/first Poop/);
+ assert.equal(result.risk.firstPoopQuality.exceptionallyPoor,false);
+});
+test('computer First Poop guard permits STOP for an exceptionally dead hand',()=>{
+ const c=id=>engine.masterDeck.find(x=>x.id===id);
+ const hand=['m1-3','m3-3','m5-3','m6-3'].map(c);
+ const humanCaptured=engine.masterDeck.filter(x=>hand.some(h=>h.month===x.month&&h.id!==x.id));
+ const quality=computer.openingHandQuality({deck:engine.masterDeck,ai:{hand,captured:[]},floor:[],humanCaptured});
+ assert.equal(quality.exceptionallyPoor,true);
+ const result=computer.choose({deck:engine.masterDeck,floor:[],ai:{hand,captured:[],firstPpeokPoints:7,turnsTaken:1,go:0},
+  humanCaptured,humanHandCount:4,remainingDeck:10,aiScore:7,humanScore:0,engine});
+ assert.equal(result.decision,'stop');
+ assert.match(result.reason,/first Poop/);
+});
+test('First Poop exception never applies to later GO decisions and keeps credible opponent threat',()=>{
+ const c=id=>engine.masterDeck.find(x=>x.id===id);
+ const ai={hand:['m1-3','m3-3','m5-3','m6-3','m7-3','m9-3'].map(c),captured:[],
+  firstPpeokPoints:7,turnsTaken:1,go:0};
+ const args={deck:engine.masterDeck,floor:[c('m8-2')],ai,
+  humanCaptured:[c('m2-1'),c('m4-1')],humanHandCount:6,remainingDeck:12,aiScore:7,humanScore:2,engine};
+ const danger=computer.choose(args);
+ assert.equal(danger.risk.opponentCanFinish,true);
+ assert.equal(danger.decision,'stop');
+ assert.match(danger.reason,/first Poop: opponent/);
+ for(const changed of [{turnsTaken:4},{go:1},{firstPpeokPoints:0}]){
+  const later=computer.choose({...args,ai:{...ai,...changed}});
+  assert.equal(later.risk.firstPoopQuality,undefined);
+ }
+});
