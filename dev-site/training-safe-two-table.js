@@ -50,22 +50,32 @@ function eligible({handIds=[],floorIds=[],ownCapturedIds=[],
 function select({handIds=[],floorIds=[],ownCapturedIds=[],opponentCapturedIds=[],
  deck=[],scorePlayer=null,recommendedHandId,recommendedFloorId}={}){
  const safe=eligible({handIds,floorIds,ownCapturedIds,opponentCapturedIds,deck,scorePlayer});
- const delayed=safe.find(x=>x.handId===recommendedHandId&&
-  x.floorIds.includes(recommendedFloorId));
- if(!delayed)return null;
  const byId=new Map(deck.map(c=>[c?.id,c]));
- const original=byId.get(recommendedFloorId);
- if(!original||original.type==='bright'||original.flags?.includes('godori'))return null;
+ const original=byId.get(recommendedFloorId),held=byId.get(recommendedHandId);
+ if(!original||held?.month!==original.month||typeof scorePlayer!=='function')return null;
+ const accounted=new Set([...handIds,...floorIds,...ownCapturedIds,...opponentCapturedIds]);
+ const locked=month=>{
+  const family=deck.filter(c=>c.month===month);
+  return family.length===4&&family.every(c=>accounted.has(c.id));
+ };
+ const isLocked=locked(original.month);
+ const delayed=safe.some(x=>x.handId===recommendedHandId&&x.floorIds.includes(recommendedFloorId));
+ if(!isLocked&&(!delayed||original.type==='bright'||original.flags?.includes('godori')))return null;
  const own=unique(ownCapturedIds).map(id=>byId.get(id)).filter(Boolean);
  const before=score(own,scorePlayer);
- const native=score([...own,byId.get(recommendedHandId),original],scorePlayer);
+ const potential=(h,f)=>{
+  const targets=floorIds.map(id=>byId.get(id)).filter(c=>c?.month===f.month);
+  return score([...own,h,...(targets.length===3?targets:[f])],scorePlayer);
+ };
+ const native=potential(byId.get(recommendedHandId),original);
  if(!Number.isFinite(before)||!Number.isFinite(native)||native>before)return null;
  const candidates=[];
  for(const h of unique(handIds))for(const f of unique(floorIds)){
   const hand=byId.get(h),target=byId.get(f);
   if(!hand||!target||hand.month!==target.month||
-   target.month===delayed.month)continue;
-  const after=score([...own,hand,target],scorePlayer);
+   target.month===original.month||
+   (isLocked&&locked(target.month)))continue;
+  const after=potential(hand,target);
   if(!Number.isFinite(after)||after<before)continue;
   const targetValue=target.type==='bright'?6:
    target.flags?.includes('godori')?5:target.type==='ribbon'?4:
@@ -76,7 +86,7 @@ function select({handIds=[],floorIds=[],ownCapturedIds=[],opponentCapturedIds=[]
   a.handId.localeCompare(b.handId)||a.floorId.localeCompare(b.floorId));
  return candidates.length?Object.freeze({
   handId:candidates[0].handId,floorId:candidates[0].floorId,
-  deferredMonth:delayed.month,changed:true}):null;
+  deferredMonth:original.month,locked:isLocked,changed:true}):null;
 }
 const wording={
  en:m=>m+' can wait: one '+m+' card in your hand and two on the table.',
@@ -87,7 +97,19 @@ const wording={
  ja:m=>m+'は後回しにできます。手札に1枚、場に2枚あります。',
  zh:m=>m+'可以稍后再收：手里一张，桌上两张。'
 };
-const explain=(month,lang='en')=>(wording[lang]||wording.en)(monthNames[month-1]||'This family');
+const lockedWording={
+ en:m=>m+' is locked in and secured for your next turn.',
+ ko:m=>m+' 패는 다음 차례에 먹을 수 있도록 확보되어 있습니다.',
+ es:m=>m+' está asegurada para tu próximo turno.',
+ fr:m=>m+' est réservée pour votre prochain tour.',
+ de:m=>m+' ist für deinen nächsten Zug gesichert.',
+ ja:m=>m+'は次の手番に取れるよう確保されています。',
+ zh:m=>m+'已经锁定，下回合仍可收取。'
+};
+const explain=(month,lang='en',locked=false)=>{
+ const copy=locked?lockedWording:wording;
+ return (copy[lang]||copy.en)(monthNames[month-1]||'This family');
+};
 const api=Object.freeze({eligible,select,explain});
 root.GoStopDevTrainingSafeTwoTable=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;

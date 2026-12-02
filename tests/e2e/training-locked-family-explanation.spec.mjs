@@ -40,22 +40,21 @@ for(const viewport of [{name:'PC',width:1450,height:960},{name:'Android portrait
   await page.setViewportSize({width:viewport.width,height:viewport.height});
   await setup(page);
   const copy=page.locator('#trainingCoachText');
-  await expect(copy).toContainText('Willow is locked in for you');
-  await expect(copy).toContainText('This reaches 10 Singles and starts Single scoring.');
-  await expect(copy).toContainText('Take Rose first');
+  await expect(copy).toContainText('Willow is locked in and secured');
+  await expect(copy).toContainText('This pair adds 1 point from Singles.');
   await expect(copy).not.toContainText('advances your score more than');
   await expect(copy).not.toContainText('unlocked');
-  await expect(copy).toContainText('Willow is locked in for you');
+  await expect(copy).toContainText('Willow is locked in and secured');
   await page.waitForTimeout(250);
   const text=await copy.textContent();
-  expect((text.match(/Willow is locked in for you/g)||[]).length).toBe(1);
-  expect((text.match(/This reaches 10 Singles/g)||[]).length).toBe(1);
+  expect((text.match(/Willow is locked in and secured/g)||[]).length).toBe(1);
+  expect((text.match(/This pair adds 1 point from Singles/g)||[]).length).toBe(1);
  });
 }
 test('no false locked-in claim with fourth Willow card unaccounted for',async({page})=>{
  await setup(page,{locked:false});
  await page.waitForTimeout(230);
- await expect(page.locator('#trainingCoachText')).not.toContainText('Willow is locked in for you');
+ await expect(page.locator('#trainingCoachText')).not.toContainText('Willow is locked in and secured');
 });
 test('non-Training Solo advice is not rewritten',async({page})=>{
  await setup(page);

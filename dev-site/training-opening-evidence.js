@@ -206,13 +206,13 @@ function hasTwoDirectlyReachableBirdies(visible,deck){
  return reachableMonths.size>=2;
 }
 
-function openingLocationLines(visible,deck,strategies,locale='en'){
+function openingLocationLines(visible,deck,strategies,locale='en',{concise=false}={}){
  const lang=routeLabels[locale]?locale:'en';
  return (strategies||[]).map(strategy=>{
   const counts=openingRouteLocations(visible,deck,strategy);
   if(!counts)return null;
   const expert=strategy==='godori'?godoriExpertCase(visible,deck):null;
-  const extra=expert?.reason==='two-reachable'?
+  const extra=concise?'':expert?.reason==='two-reachable'?
     ' '+twoBirdiesOnTableCopy[lang]:
     expert?' '+godoriExpertSupportCopy[lang](expert):'';
   return (routeLabels[lang][strategy]||strategy)+': '+countPhrases[lang](counts)+'.'+extra;

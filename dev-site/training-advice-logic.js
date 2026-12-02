@@ -210,7 +210,7 @@ function discardDanger(cardId,visible={},deck=[],scorePlayer=null){
   bonus:blue?'blue':red?'red':grass?'grass':birds?'godori':bright?'bright':null,
   evidence};
 }
-function safestDiscard(visible={},deck=[],scorePlayer=null){
+function safestDiscard(visible={},deck=[],scorePlayer=null,preferredCardId=null){
  const hand=unique(visible.hand);
  if(!hand.length||!Array.isArray(deck)||typeof scorePlayer!=='function')return null;
  if(hand.some(id=>unique(visible.floor).some(f=>monthOf(id)===monthOf(f))))return null;
@@ -220,17 +220,19 @@ function safestDiscard(visible={},deck=[],scorePlayer=null){
   const value=card?.type==='bright'?100:card?.flags?.includes('godori')?75:
    card?.type==='ribbon'?45:card?.flags?.includes('doublePi')?60:
    card?.type==='pi'?10:30;
-  return {...danger,preserveValue:value};
+  return {...danger,preserveValue:value,secured:securedDiscard({...visible,cardId})};
  });
  scored.sort((a,b)=>a.maximumGain-b.maximumGain||
   Number(a.critical)-Number(b.critical)||
-  a.preserveValue-b.preserveValue||a.cardId.localeCompare(b.cardId));
+  Number(b.secured)-Number(a.secured)||Number(a.reachable)-Number(b.reachable)||
+  a.preserveValue-b.preserveValue||Number(b.cardId===preferredCardId)-Number(a.cardId===preferredCardId)||
+  a.cardId.localeCompare(b.cardId));
  return {choice:scored[0],alternatives:scored.slice(1)};
 }
 const DANGER_COPY={
  en:{blue:'three Blue Stripes for 3 points',red:'three Red Stripes for 3 points',
   grass:'three Plain Stripes for 3 points',godori:'5-BIRDIES for 5 points',
-  bright:'three Brights',other:n=>n+' immediate points',
+  bright:'three Brights',other:n=>n+(n===1?' point':' points'),
   explanation:(recommended,rejected,bonus)=>'Discard '+recommended+' instead. '+rejected+
    ' could let the computer complete '+bonus+'.'},
  ko:{blue:'청단 세 장으로 3점',red:'홍단 세 장으로 3점',grass:'초단 세 장으로 3점',
@@ -353,7 +355,7 @@ const COMPARE_COPY={
    return globalThis.GoStopDevTrainingSafeTwoTable?.explain?.(r.alternative.month,'en')||'';
   if(r.alternative.secured&&!r.selected.secured){
    const family=lockedName(r);
-   return family+' is locked in for you. The computer cannot take the '+family+' card on the table. Take '+(CAPTURE_FAMILIES[r.selected.month-1]||'the other card')+' first.';
+   return family+' is locked in and secured for your next turn.';
   }
   if(r.selected.secured&&r.alternative.secured){
    if(r.preferNow)return 'Both '+first+' and '+other+' are secured. Take '+first+
@@ -512,6 +514,40 @@ function immediateStripePointReason(handId,floorId,visible={},deck=[],scorePlaye
  return (STRIPE_POINT_COPY[locale]||STRIPE_POINT_COPY.en)(
   handLabel||handId,floorLabel||floorId,oldStripeCount,newStripeCount);
 }
+const CAPTURE_GAIN_COPY={
+ en:(n,how)=>'This pair adds '+n+(n===1?' point':' points')+' from '+how+'.',
+ ko:(n,how)=>'이 패로 '+how+'에서 '+n+'점을 얻습니다.',
+ es:(n,how)=>'Esta pareja suma '+n+' puntos por '+how+'.',
+ fr:(n,how)=>'Cette paire rapporte '+n+' point(s) avec '+how+'.',
+ de:(n,how)=>'Dieses Paar bringt '+n+' Punkt(e) durch '+how+'.',
+ ja:(n,how)=>'この組で'+how+'から'+n+'点入ります。',
+ zh:(n,how)=>'这组牌通过'+how+'增加'+n+'分。'
+};
+function verifiedCaptureGain(handId,floorId,visible,deck,scorePlayer,locale){
+ if(typeof scorePlayer!=='function')return '';
+ const hand=deck.find(c=>c.id===handId),floor=deck.find(c=>c.id===floorId);
+ if(!hand||!floor||hand.month!==floor.month||!visible.hand.includes(handId)||
+  !visible.floor.includes(floorId))return '';
+ const stack=cardsFor(visible.floor,deck).filter(c=>c.month===hand.month);
+ const captured=cardsFor(visible.humanCaptured,deck);
+ const added=[hand,...(stack.length===3?stack:[floor])];
+ const best=cards=>['animal','pi'].map(gukjinMode=>scorePlayer({captured:cards,gukjinMode}))
+  .sort((a,b)=>b.total-a.total)[0];
+ const before=best(captured),after=best([...captured,...added]);
+ const gain=after?.total-before?.total;
+ if(!(gain>0))return '';
+ const lang=RISK_LABELS[locale]?locale:'en';
+ const labels=RISK_LABELS[lang];
+ const categories=[];
+ if(after.brightPts>before.brightPts)categories.push(labels.brights);
+ if(after.godori&&!before.godori)categories.push(({en:'5-BIRDIES',ko:'고도리',es:'5 pájaros',fr:'5 oiseaux',de:'5 Vögel',ja:'五鳥',zh:'五鸟'})[lang]);
+ if(after.animalPts-before.animalPts>(after.godori&&!before.godori?5:0))
+  categories.push(labels.pictures);
+ if(after.ribbonPts>before.ribbonPts)categories.push(labels.stripes);
+ if(after.piPts>before.piPts)categories.push(locale==='en'?'Singles':labels.singles);
+ const copy=CAPTURE_GAIN_COPY[lang];
+ return categories.length?copy(gain,categories.join(lang==='en'?' + ':' / ')):'';
+}
 function discardText(cardId,visible,deck,locale='en',name=''){
  const fn=T[locale]||T.en;
  const card=deck?.find(c=>c.id===cardId);
@@ -579,17 +615,13 @@ function trainingBombReadyReason(month,locale='en'){
 // only the ONE unaccounted family card may be held by the opponent.
 // If a capture scores immediately, retain the higher-priority score reason.
 const FAMILY_TIMING_COPY=Object.freeze({
- en:(h,f,family)=>'Play '+h+' onto '+f+'. You hold two '+family+
-  ' cards; take this match now. Otherwise the computer could take the table card first, leaving you to discard a '+family+' card without a capture.',
- ko:(h,f,family)=>h+'을 '+f+'에 내세요. 손에 '+family+' 패가 두 장 있습니다. 상대가 바닥패를 먼저 먹으면 다음에 같은 패 한 장을 그냥 버려야 할 수 있습니다.',
- es:(h,f,family)=>'Juega '+h+' sobre '+f+'. Tienes dos cartas '+family+
-  '; si el rival toma primero la carta de la mesa, podrías tener que descartar una sin capturar.',
- fr:(h,f,family)=>'Jouez '+h+' sur '+f+'. Vous avez deux cartes '+family+
-  '. Si l’adversaire prend la carte de la table, vous pourriez devoir en défausser une sans prise.',
- de:(h,f,family)=>'Spiele '+h+' auf '+f+'. Du hast zwei '+family+
-  '-Karten. Nimmt der Gegner die Tischkarte zuerst, musst du eventuell eine ohne Fang abwerfen.',
- ja:(h,f,family)=>h+'を'+f+'に出しましょう。'+family+'の札が手元に2枚あります。相手に場札を先に取られると、あとで1枚を取れずに捨てる可能性があります。',
- zh:(h,f,family)=>'用'+h+'配对'+f+'。你手中有两张'+family+'牌。如果对手先拿走桌面匹配牌，你之后可能不得不白白打出一张。'
+ en:(h,f,family)=>'Play '+h+' onto '+f+'. You hold two '+family+' cards, so take this capture now.',
+ ko:(h,f,family)=>h+'을 '+f+'에 내세요. 손에 '+family+' 패가 두 장 있으니 지금 먹으세요.',
+ es:(h,f,family)=>'Juega '+h+' sobre '+f+'. Tienes dos cartas '+family+', así que captura ahora.',
+ fr:(h,f,family)=>'Jouez '+h+' sur '+f+'. Vous avez deux cartes '+family+', prenez celle-ci maintenant.',
+ de:(h,f,family)=>'Spiele '+h+' auf '+f+'. Du hast zwei '+family+'-Karten, also fange jetzt.',
+ ja:(h,f,family)=>h+'を'+f+'に出しましょう。'+family+'の札が手札に2枚あるので今取りましょう。',
+ zh:(h,f,family)=>'用'+h+'配对'+f+'。你手中有两张'+family+'牌，现在收取。'
 });
 function familyPairTimingReason(handId,floorId,visible={},deck=[],scorePlayer=null,
  locale='en',handLabel=handId,floorLabel=floorId){
@@ -619,41 +651,49 @@ function familyPairTimingReason(handId,floorId,visible={},deck=[],scorePlayer=nu
 }
 // Use the same trusted score-based discard ranking for BOTH the recommended
 // safe match and a stronger rejected threat. Do not guess unseen card owners.
+const DISCARD_ACTION={
+ en:n=>'Discard '+n+'.',ko:n=>n+'을 버리세요.',es:n=>'Descarta '+n+'.',
+ fr:n=>'Défaussez '+n+'.',de:n=>'Wirf '+n+' ab.',ja:n=>n+'を捨てましょう。',zh:n=>'弃掉'+n+'。'
+};
+const DISCARD_CONSEQUENCE={
+ en:(n,r)=>'Discarding '+n+' could give the computer '+r+'.',
+ ko:(n,r)=>n+'을 버리면 상대가 '+r+'을 얻을 수 있습니다.',
+ es:(n,r)=>'Descartar '+n+' podría dar al rival '+r+'.',
+ fr:(n,r)=>'Défausser '+n+' pourrait donner '+r+' à l’adversaire.',
+ de:(n,r)=>'Wirfst du '+n+' ab, könnte der Gegner '+r+' erhalten.',
+ ja:(n,r)=>n+'を捨てると相手に'+r+'を与える可能性があります。',
+ zh:(n,r)=>'弃掉'+n+'可能让对手获得'+r+'。'
+};
+function discardRiskSentence(name,risk,locale){
+ const copy=DANGER_COPY[locale];
+ const e=risk.evidence;
+ const labels=RISK_LABELS[locale];
+ const points=risk.maximumGain;
+ const threshold=copy[risk.bonus]||
+  (e.category==='other'?null:e.afterCount+' '+(labels[e.category]||e.category));
+ const reason=threshold&&locale==='en'&&!risk.bonus?
+  copy.other(points)+' by reaching '+threshold:
+  threshold&&risk.bonus&&e.breakdown.length===1?threshold:
+  threshold?copy.other(points)+' ('+threshold+')':copy.other(points);
+ return DISCARD_CONSEQUENCE[locale](name,reason);
+}
 function safestDiscardExplanation(visible={},deck=[],scorePlayer=null,
- locale='en',label=id=>id){
- const ranked=safestDiscard(visible,deck,scorePlayer);
+ locale='en',label=id=>id,ranked=safestDiscard(visible,deck,scorePlayer)){
  if(!ranked?.choice)return null;
  const best=ranked.choice,name=label(best.cardId);
- const publicIds=new Set([...(visible.hand||[]),...(visible.floor||[]),
-  ...(visible.humanCaptured||[]),...(visible.computerCaptured||[])]);
- const possible=deck.filter(c=>c.month===monthOf(best.cardId)&&!publicIds.has(c.id));
- const biggest=[...ranked.alternatives].filter(r=>r.maximumGain>best.maximumGain&&r.evidence)
-  .sort((a,b)=>b.maximumGain-a.maximumGain)[0];
- const safeMatch=possible.length===1?label(possible[0].id):null;
- if(locale!=='en'){
-  const generic=(T[locale]||T.en).noMatch(name);
-  if(!biggest)return generic;
-  const warning=riskyDiscardCopy(name,label(biggest.cardId),biggest,locale,
-   label(biggest.evidence.matchingId));
-  return warning||generic;
- }
- let reason='Discard '+name+'.';
- if(securedDiscard({...visible,cardId:best.cardId})) {
-  // The caller appends the precise locked-family explanation.
- } else if(best.maximumGain===0&&safeMatch)
-  reason+=' The only possible matching card is '+safeMatch+
-   '; capturing this discard would not give the computer an immediate point.';
- else if(best.maximumGain===0)
-  reason+=' It offers the computer no immediate scoring capture.';
- else reason+=' It has the lowest modeled immediate scoring risk among your available discards.';
- if(!biggest)return reason;
- const rejected=label(biggest.cardId),matching=label(biggest.evidence.matchingId);
- const warning=riskyDiscardCopy(name,rejected,biggest,'en',matching);
- const conditional=warning?.slice(warning.indexOf('If the computer has '));
- return reason+' Do not discard '+rejected+'. '+(conditional||'That card could give the computer an immediate scoring advantage.');
+ const lang=T[locale]?locale:'en';
+ const action=(DISCARD_ACTION[lang])(name);
+ const secured=lockedDiscardReason(best.cardId,visible,deck,lang,name);
+ const alternatives=ranked.alternatives
+  .filter(r=>r.maximumGain>0&&r.maximumGain>=best.maximumGain&&r.evidence)
+  .slice(0,2)
+  .map(r=>discardRiskSentence(label(r.cardId),r,lang));
+ const reason=secured||(!alternatives.length&&best.maximumGain?
+  discardRiskSentence(name,best,lang):'');
+ return [action,reason,...alternatives].filter(Boolean).join(' ');
 }
 
-const api=Object.freeze({monthOf,securedDiscard,lockedDiscardReason,trainingTripleMatchGroups,trainingBombReadyGroups,trainingBombReadyReason,trainingNormalTripleReason,familyPairTimingReason,safestDiscardExplanation,immediateStripePointReason,drawTargetScore,recommendDrawTarget,stripePotential,captureOptions,onlyCaptureOption,onlyCaptureText,discardDanger,safestDiscard,riskyDiscardCopy,captureComparison,captureComparisonCopy,equivalentFloorTargets,equivalentFloorCopy,discardText,recommendBombBlank,bombBlankText,bombOnlyText,T,options,cardsFor});
+const api=Object.freeze({monthOf,securedDiscard,lockedDiscardReason,trainingTripleMatchGroups,trainingBombReadyGroups,trainingBombReadyReason,trainingNormalTripleReason,familyPairTimingReason,safestDiscardExplanation,immediateStripePointReason,drawTargetScore,recommendDrawTarget,stripePotential,captureOptions,onlyCaptureOption,onlyCaptureText,discardDanger,safestDiscard,riskyDiscardCopy,captureComparison,captureComparisonCopy,verifiedCaptureGain,equivalentFloorTargets,equivalentFloorCopy,discardText,recommendBombBlank,bombBlankText,bombOnlyText,T,options,cardsFor});
 root.GoStopDevTrainingAdviceLogic=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

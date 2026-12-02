@@ -251,7 +251,7 @@ function safeTwoTableOverride(currentHandId,currentFloorId){
  const label=cardLabel;
  const action=lang==='en'?'Play '+label(chosen.handId)+' onto '+
   label(chosen.floorId)+'. ':label(chosen.handId)+' → '+label(chosen.floorId)+'. ';
- return {...chosen,safeTwoPriority:true,text:action+safeTwo.explain(chosen.deferredMonth,lang)};
+ return {...chosen,safeTwoPriority:true,text:action+safeTwo.explain(chosen.deferredMonth,lang,chosen.locked)};
 }
 const modelCopy={
  en:(h,f,v)=>'Play '+h+' onto '+f+'. These legal captures have equivalent protected strategy priority; activated Training model v'+v+' favors this choice from confirmed expert feedback.',
@@ -297,6 +297,29 @@ function modelOverride(currentHandId,currentFloorId){
  return {...picked,modelPriority:true,text:(modelCopy[lang]||modelCopy.en)(
   label(picked.handId),label(picked.floorId),picked.version)};
 }
+function captureInsteadOfDiscard(currentFloorId,originalTitle){
+ if(currentFloorId||!/^(Recommended Move|추천 수|Jugada recomendada|Coup conseillé|Empfohlener Zug|おすすめの一手|推荐出牌)$/i.test(originalTitle))return null;
+ const engine=globalThis.GoStopEngine,logic=globalThis.GoStopDevTrainingAdviceLogic;
+ if(!engine?.scorePlayer||!logic)return null;
+ const deck=engine.masterDeck;
+ const visible={hand:cardIds('#playerHand .hand-card[data-card-id]'),
+  floor:cardIds('#floor .floor-card[data-card-id]'),
+  humanCaptured:cardIds('#playerCaptured .captured-mini[data-card-id]'),
+  computerCaptured:cardIds('#aiCaptured .captured-mini[data-card-id]')};
+ const options=logic.captureOptions(visible);
+ if(!options.length)return null;
+ const captured=logic.cardsFor(visible.humanCaptured,deck),byId=new Map(deck.map(c=>[c.id,c]));
+ const value=option=>Math.max(...['animal','pi'].map(gukjinMode=>engine.scorePlayer({
+  captured:[...captured,byId.get(option.handId),byId.get(option.floorId)],gukjinMode}).total));
+ options.sort((a,b)=>value(b)-value(a)||
+  logic.drawTargetScore(byId.get(b.floorId),visible,deck)-logic.drawTargetScore(byId.get(a.floorId),visible,deck)||
+  (family?.cardPriority(byId.get(b.handId))||0)-(family?.cardPriority(byId.get(a.handId))||0));
+ const {handId,floorId}=options[0];
+ const lang=document.documentElement.lang||'en';
+ const action=logic.onlyCaptureText(handId,floorId,lang,cardLabel(handId),cardLabel(floorId));
+ const text=options.length===1?action:action.match(/^[^.!?。]+[.!?。]/)?.[0];
+ return safeTwoTableOverride(handId,floorId)||{handId,floorId,text,familyPriority:true};
+}
 function saferDiscardOverride(currentHandId,currentFloorId){
  if(currentFloorId||!currentHandId)return null;
  const logic=globalThis.GoStopDevTrainingAdviceLogic,engine=globalThis.GoStopEngine;
@@ -308,18 +331,13 @@ function saferDiscardOverride(currentHandId,currentFloorId){
   humanCaptured:cardIds('#playerCaptured .captured-mini[data-card-id]'),
   computerCaptured:cardIds('#aiCaptured .captured-mini[data-card-id]')
  };
- const ranked=logic.safestDiscard(visible,deck,engine.scorePlayer);
- const best=ranked?.choice,original=logic.discardDanger?.(currentHandId,visible,deck,engine.scorePlayer);
- if(!best||!original)return null;
- // Only change card selection when its actual opponent scoring risk is lower.
- // A tie in risk is not grounds to replace the native strategy.
- if(best.cardId!==currentHandId&&best.maximumGain>=original.maximumGain)return null;
+ const ranked=logic.safestDiscard(visible,deck,engine.scorePlayer,currentHandId);
+ const best=ranked?.choice;
+ if(!best)return null;
  const lang=document.documentElement.lang||'en',label=cardLabel;
- const copy=logic.safestDiscardExplanation?.(visible,deck,engine.scorePlayer,lang,label);
+ const copy=logic.safestDiscardExplanation?.(visible,deck,engine.scorePlayer,lang,label,ranked);
  if(!copy)return null;
- const secured=logic.lockedDiscardReason?.(best.cardId,visible,deck,lang,label(best.cardId));
- return {handId:best.cardId,floorId:null,riskOverride:true,
-  text:secured?copy+' '+secured:copy};
+ return {handId:best.cardId,floorId:null,riskOverride:true,text:copy};
 }
 
 function reset(){
@@ -393,9 +411,10 @@ function sync(){
     bombBlankOverride(recommendedFloor?.dataset.cardId||null,originalTitle)||
     reservedPileOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null)||
     shakenOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null)||
-    familyCaptureOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null)||
-    saferDiscardOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null)||
     safeTwoTableOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null)||
+    familyCaptureOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null)||
+    captureInsteadOfDiscard(recommendedFloor?.dataset.cardId||null,originalTitle)||
+    saferDiscardOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null)||
     modelOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null)||
     normalTripleOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null);
    lock={handSignature:sig,floorSignature:tableSig,hand:corrective?.handId||recommendation.dataset.cardId,

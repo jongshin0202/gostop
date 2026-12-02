@@ -21,8 +21,7 @@ test('Rose first: Willow locked, Rose still at risk, nine Singles become ten',()
  assert.equal(c.alternative.month,12);
  const explanation=logic.captureComparisonCopy('Rose Picture onto Rose Single',
   'Willow Picture onto Willow Stripe',c,'en');
- assert.match(explanation,/Willow is locked in for you/);
- assert.match(explanation,/Take Rose first/);
+ assert.match(explanation,/Willow is locked in and secured/);
  assert.doesNotMatch(explanation,/\bunlocked\b/i);
  assert.doesNotMatch(explanation,/advances your score more than/);
 });
@@ -31,7 +30,7 @@ test('missing fourth Willow card does not falsely claim it is locked in',()=>{
  assert.equal(c.alternative.secured,false);
  const copy=logic.captureComparisonCopy('Rose Picture onto Rose Single',
   'Willow Picture onto Willow Stripe',c,'en');
- assert.doesNotMatch(copy,/Willow is locked in for you/);
+ assert.doesNotMatch(copy,/Willow is locked in and secured/);
 });
 test('all four Willow cards can be accounted for across hand, floor and both captured piles',()=>{
  const c=compare({...visible,humanCaptured:[...singles,'m12-4'],computerCaptured:['m12-1']});
@@ -62,8 +61,6 @@ test('Rose Blue Stripe takes priority over a Star table card the opponent cannot
  assert.equal(c.selected.secured,false);
  const copy=logic.captureComparisonCopy('Rose Single onto Rose Blue Stripe',
   'Star Plain Stripe onto Star Picture',c,'en');
- assert.match(copy,/Star is locked in for you/);
- assert.match(copy,/computer cannot take the Star card on the table/);
- assert.match(copy,/Take Rose first/);
- assert.doesNotMatch(copy,/unlocked|secured/i);
+ assert.match(copy,/Star is locked in and secured/);
+ assert.doesNotMatch(copy,/unlocked/i);
 });

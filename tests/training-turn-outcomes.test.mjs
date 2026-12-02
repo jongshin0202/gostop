@@ -200,3 +200,14 @@ test('First Poop exception never applies to later GO decisions and keeps credibl
   assert.equal(later.risk.firstPoopQuality,undefined);
  }
 });
+
+test('two-turn search carries the changed floor and cannot score the same capture twice',()=>{
+ const cards=(month)=>[1,2,3,4].map(n=>({id:'m'+month+'-'+n,month,type:'pi',flags:[]}));
+ const smallDeck=[1,2,3].flatMap(cards);
+ const scorePlayer=({captured})=>({total:captured.filter(c=>c.id==='m1-1').length});
+ const scene={deck:smallDeck,floorIds:['m1-1'],ownHandIds:['m3-1','m3-2'],
+  scorePlayer,opponentHandSize:2,opponentScore:5,remainingDeck:4,budget:100000};
+ assert.equal(turn.opponentTwoTurnThreat(scene),false);
+ assert.equal(turn.opponentTwoTurnThreat({...scene,budget:1}),null);
+ assert.equal(turn.opponentTwoTurnThreat({...scene,opponentScore:6}),true);
+});

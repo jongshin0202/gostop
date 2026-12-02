@@ -51,7 +51,7 @@ function bestWithTransfer({captured,added,stealable,transferCount,scorePlayer,bo
 function enumerateTurn({deck=[],floorIds=[],actingCapturedIds=[],otherCapturedIds=[],
  knownHandIds=[],actingHandIds=null,otherHandSize=0,actingHandSize=0,
  currentScore=0,scorePlayer=null,threshold=7,
- allowBomb=true,eligibleBombMonths=null,onOutcome=null}={}){
+ allowBomb=true,eligibleBombMonths=null,onOutcome=null,outcomeLimit=150000}={}){
  if(!Array.isArray(deck)||!deck.length||typeof scorePlayer!=='function')return null;
  const byId=new Map(deck.map(c=>[c.id,c]));
  const knownSet=new Set([...floorIds,...actingCapturedIds,...otherCapturedIds,...knownHandIds,...(actingHandIds||[])]);
@@ -62,10 +62,10 @@ function enumerateTurn({deck=[],floorIds=[],actingCapturedIds=[],otherCapturedId
  const plays=actingHandIds===null?unseen:distinctCards(actingHandIds,byId);
  const baseline=scoreBest(scorePlayer,captured);
  const reserve=unseen;
- const maxEvaluations=150000;
- let evaluated=0,wins=0,reachable=0,ceiling=currentScore,best=null,possibleScore=0;
+ let evaluated=0,wins=0,reachable=0,ceiling=currentScore,best=null,possibleScore=0,stopped=false;
  const addResult=(capture,transfer,kind,sourceIds=[],remainingFloor=floor)=>{
-  if(evaluated++>maxEvaluations)return;
+  if(evaluated>=outcomeLimit){stopped=true;return false;}
+  evaluated++;
   const bonus=0;
   const newScore=bestWithTransfer({captured,added:capture,stealable,transferCount:transfer,
    scorePlayer,bonus});
@@ -76,17 +76,20 @@ function enumerateTurn({deck=[],floorIds=[],actingCapturedIds=[],otherCapturedId
   }
   if(after>=threshold)wins++;
   if(after>currentScore)reachable++;
-  if(typeof onOutcome==='function')onOutcome({after,capture,transfer,kind,sourceIds,remainingFloor});
+  stopped=onOutcome?.({after,capture,transfer,kind,sourceIds,remainingFloor})===false;
+  return !stopped;
  };
  if(actingHandSize===0&&actingHandIds===null)return Object.freeze({
   ceiling:currentScore,possibleFinish:currentScore>=threshold,estimatedFinishChance:0,
   estimatedGainChance:0,scenarios:0,best:null,confidence:'no-hand'});
- for(const play of plays){
+ playLoop: for(const play of plays){
   // A known acting hand card is never also a possible next deck draw.
   const draws=reserve.filter(card=>card.id!==play.id);
   // With no deck draw available, a playable hand card can still capture.
   if(!draws.length){
-   for(const p of pairsFromFloor(floor,play))addResult(p.capture,p.transfer,p.kind,[play.id],p.remaining);
+   for(const p of pairsFromFloor(floor,play)){
+    if(!addResult(p.capture,p.transfer,p.kind,[play.id],p.capture.length?p.remaining:[...p.remaining,play]))break playLoop;
+   }
    continue;
   }
   for(const drawn of draws){
@@ -94,7 +97,8 @@ function enumerateTurn({deck=[],floorIds=[],actingCapturedIds=[],otherCapturedId
    // all three stay on the floor instead of awarding the first pair.
    const initialMatches=floor.filter(c=>c.month===play.month);
    if(play.month===drawn.month&&initialMatches.length===1){
-    addResult([],0,'ppeok',[play.id,drawn.id],[...floor,play,drawn]);continue;
+    if(!addResult([],0,'ppeok',[play.id,drawn.id],[...floor,play,drawn]))break playLoop;
+    continue;
    }
    const playOptions=pairsFromFloor(floor,play);
    for(const p of playOptions){
@@ -107,9 +111,9 @@ function enumerateTurn({deck=[],floorIds=[],actingCapturedIds=[],otherCapturedId
      const left=d.remaining.length;
      const transfer=p.transfer+d.transfer+Number(isJjok)+Number(sameTwoFloor)+
        Number(left===0&&captures.length>0);
-     addResult(captures,transfer,
+     if(!addResult(captures,transfer,
       isJjok?'jjok':sameTwoFloor?'ttadak':p.kind==='stack'||d.kind==='stack'?'stack':'normal',
-      [play.id,drawn.id],d.remaining);
+      [play.id,drawn.id],d.remaining))break playLoop;
     }
    }
   }
@@ -117,15 +121,15 @@ function enumerateTurn({deck=[],floorIds=[],actingCapturedIds=[],otherCapturedId
  // Bomb is a real special route, and needs three same-month cards in a hand.
  // For unknown hands, every still-unseen three-card combination is considered;
  // for known actor hands, use exactly those owned cards.
- if(allowBomb&&(actingHandIds===null?actingHandSize>=3:plays.length>=3)){
-  for(const card of floor){
+ if(!stopped&&allowBomb&&(actingHandIds===null?actingHandSize>=3:plays.length>=3)){
+  bombLoop: for(const card of floor){
    if(actingHandIds!==null&&(!Array.isArray(eligibleBombMonths)||!eligibleBombMonths.includes(card.month)))continue;
    const handPool=plays.filter(c=>c.month===card.month);
    if(handPool.length<3)continue;
    for(let i=0;i<handPool.length-2;i++)for(let j=i+1;j<handPool.length-1;j++)
     for(let k=j+1;k<handPool.length;k++){
      const tri=[handPool[i],handPool[j],handPool[k]],targetFloor=floor.filter(c=>c.id===card.id);
-     addResult([...tri,...targetFloor],1,'bomb',tri.map(x=>x.id),floor.filter(c=>c.id!==card.id));
+     if(!addResult([...tri,...targetFloor],1,'bomb',tri.map(x=>x.id),floor.filter(c=>c.id!==card.id)))break bombLoop;
     }
   }
  }
@@ -137,7 +141,7 @@ function enumerateTurn({deck=[],floorIds=[],actingCapturedIds=[],otherCapturedId
  return Object.freeze({ceiling,possibleFinish:ceiling>=threshold,
   estimatedFinishChance:clamp(1-(1-share)**choices),
   estimatedGainChance:clamp(1-(1-progressShare)**choices),
-  scenarios:evaluated,best,confidence:'visible-conditional',possibleScore});
+  scenarios:evaluated,best,confidence:'visible-conditional',possibleScore,complete:!stopped});
 }
 function assessTwoSides({deck=[],floorIds=[],ownHandIds=[],ownCapturedIds=[],
  opponentCapturedIds=[],opponentHandSize=0,opponentScore=0,ownScore=0,
@@ -246,7 +250,59 @@ function assessTwoSides({deck=[],floorIds=[],ownHandIds=[],ownCapturedIds=[],
   ownCeiling:self.ceiling,ownProtectedScoring,opponentBest:enemy.best,ownBest:self.best,
   opponentScenarios:enemy.scenarios,ownScenarios:self.scenarios,sequential});
 }
-const api=Object.freeze({enumerateTurn,assessTwoSides,pairsFromFloor,scoreBest,idMonth});
+// Look for one legal two-turn scoring route with a player reply between
+// computer turns. Unknown cards are candidates, never known opponent cards.
+// A capped search reports uncertainty instead of claiming that GO is safe.
+function opponentTwoTurnThreat({deck=[],floorIds=[],ownHandIds=[],ownCapturedIds=[],
+ opponentCapturedIds=[],opponentHandSize=0,opponentScore=0,ownScore=0,
+ scorePlayer,threshold=7,remainingDeck=0,budget=6000}={}){
+ if(typeof scorePlayer!=='function'||!ownHandIds.length||opponentHandSize<2||
+  remainingDeck<3)return null;
+ let work=0,found=false;
+ const byId=new Map(deck.map(c=>[c.id,c]));
+ const strongestSingles=(ids,count)=>distinctCards(ids,byId).filter(hasPi)
+  .sort((a,b)=>Number(!!b.flags?.includes('doublePi')||!!b.flags?.includes('switchPi'))-
+   Number(!!a.flags?.includes('doublePi')||!!a.flags?.includes('switchPi')))
+  .slice(0,count).map(c=>c.id);
+ const identify=(out,own,other)=>{
+  const taken=strongestSingles(other,out.transfer),takenSet=new Set(taken);
+  return {captured:unique([...own,...out.capture.map(c=>c.id),...taken]),
+   otherCaptured:other.filter(id=>!takenSet.has(id)),
+   floor:out.remainingFloor.map(c=>c.id)};
+ };
+ const scoreIds=ids=>scoreBest(scorePlayer,distinctCards(ids,byId));
+ const computerOffset=opponentScore-scoreIds(opponentCapturedIds);
+ const playerOffset=ownScore-scoreIds(ownCapturedIds);
+ const first=enumerateTurn({deck,floorIds,knownHandIds:ownHandIds,
+  actingCapturedIds:opponentCapturedIds,otherCapturedIds:ownCapturedIds,
+  actingHandSize:opponentHandSize,currentScore:opponentScore,scorePlayer,
+  threshold,allowBomb:false,onOutcome:out=>{
+   work++;
+   const opponent=identify(out,opponentCapturedIds,ownCapturedIds);
+   if(out.after>=threshold){found=true;return false;}
+   enumerateTurn({deck,floorIds:opponent.floor,actingHandIds:ownHandIds,
+    actingCapturedIds:opponent.otherCaptured,otherCapturedIds:opponent.captured,
+    scorePlayer,currentScore:playerOffset+scoreIds(opponent.otherCaptured),
+    allowBomb:false,outcomeLimit:Math.max(0,budget-work),onOutcome:reply=>{
+     work++;
+     const player=identify(reply,opponent.otherCaptured,opponent.captured);
+     const used=reply.sourceIds[0];
+     const remainingHand=ownHandIds.filter(id=>id!==used);
+     const next=enumerateTurn({deck,floorIds:player.floor,knownHandIds:remainingHand,
+      actingCapturedIds:player.otherCaptured,otherCapturedIds:player.captured,
+      actingHandSize:opponentHandSize-1,
+      currentScore:computerOffset+scoreIds(player.otherCaptured),scorePlayer,
+      threshold,allowBomb:false,outcomeLimit:Math.max(0,budget-work),
+      onOutcome:line=>line.after<threshold});
+     work+=next.scenarios;
+     found=next.possibleFinish;
+     return !found&&work<budget;
+    }});
+   return !found&&work<budget;
+  }});
+ return found?true:first?.complete&&work<budget?false:null;
+}
+const api=Object.freeze({enumerateTurn,assessTwoSides,opponentTwoTurnThreat,pairsFromFloor,scoreBest,idMonth});
 root.GoStopDevTurnOutcomes=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
