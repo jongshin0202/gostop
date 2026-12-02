@@ -107,3 +107,58 @@ test('Hill two Singles progress is explained against a reserved Rose Stripe capt
  assert.match(logic.captureComparisonCopy('Hill Single','Rose Blue Stripe',c,'en'),
   /build Singles sooner/);
 });
+
+test('same-family draw after one table match is a Ppeok, not a captured pair',()=>{
+ const c=id=>engine.masterDeck.find(x=>x.id===id);
+ const deck=[c('m8-1'),c('m8-2'),c('m8-3')];
+ const seen=[];
+ turn.enumerateTurn({deck,floorIds:['m8-1'],actingHandIds:['m8-2'],
+  scorePlayer:engine.scorePlayer,onOutcome:row=>seen.push(row)});
+ assert.equal(seen.length,1);
+ assert.equal(seen[0].kind,'ppeok');
+ assert.equal(seen[0].capture.length,0);
+ assert.equal(seen[0].remainingFloor.length,3);
+});
+test('known Shake triple is not a Bomb candidate without eligibility',()=>{
+ const deck=engine.masterDeck.filter(c=>c.month===8);
+ for(const eligible of [[],[8]]){
+  const seen=[];
+  turn.enumerateTurn({deck,floorIds:['m8-1'],actingHandIds:['m8-2','m8-3','m8-4'],
+   scorePlayer:engine.scorePlayer,eligibleBombMonths:eligible,onOutcome:row=>seen.push(row)});
+  assert.equal(seen.some(x=>x.kind==='bomb'),eligible.length>0);
+ }
+});
+test('computer records opponent-first scenario evidence and chosen policy without a concealed hand',()=>{
+ const c=id=>engine.masterDeck.find(x=>x.id===id);
+ const result=computer.choose({deck:engine.masterDeck,floor:[c('m8-2')],
+  ai:{hand:[c('m8-3')],captured:[c('m2-1'),c('m4-1'),c('m8-1'),c('m8-4')]},
+  humanCaptured:[],humanHandCount:2,aiScore:11,humanScore:5,engine});
+ assert.ok(result.risk.sequential.examined>0);
+ assert.ok(result.risk.sequential.protectedScoreShare>=0&&result.risk.sequential.protectedScoreShare<=1);
+ computer.recordDecision({suggestion:result,decision:result.decision||'stop',aiScore:11,humanScore:5,stopValue:11});
+ const last=computer.getRecentDecisions().at(-1);
+ assert.equal(last.aiScore,11);
+ assert.equal(last.humanScore,5);
+ assert.equal(last.stopValue,11);
+ assert.equal(last.humanHand,undefined);
+ assert.ok(last.risk.sequential);
+});
+
+test('bank comparison uses native settlement and marks unresolved branches explicitly',()=>{
+ const c=id=>engine.masterDeck.find(x=>x.id===id);
+ const ai={hand:[c('m8-3')],captured:[c('m2-1'),c('m4-1'),c('m8-1'),c('m8-4')],
+  firstPpeokPoints:7,go:0,gukjinMode:'animal',lastGoScore:0,shakeMultiplier:1};
+ const opponent={captured:['m1-3','m1-4','m2-3','m2-4','m3-3','m3-4','m5-3','m6-3','m7-3','m9-3','m10-3','m11-3','m12-4'].map(c),go:0,gukjinMode:'animal',shakeMultiplier:1,lastGoScore:0};
+ const result=computer.choose({deck:engine.masterDeck,floor:[c('m8-2')],ai,humanCaptured:opponent.captured,
+  humanPublic:{...opponent,captured:undefined},humanHandCount:2,aiScore:engine.scorePlayer(ai).total,humanScore:engine.scorePlayer(opponent).total,engine});
+ const comparison=result.risk.sequential.bankComparison;
+ assert.equal(comparison.stopValue,engine.calculateSettlement({winner:ai,loser:opponent,nagariCarryPower:0}).total);
+ assert.equal(comparison.modeledBranches+comparison.unresolvedBranches,result.risk.sequential.examined);
+ assert.equal(comparison.complete,comparison.unresolvedBranches===0);
+ if(!comparison.complete)assert.equal(comparison.scenarioNet,null);
+ computer.recordDecision({suggestion:result,decision:result.decision||'stop',aiScore:7,humanScore:5,stopValue:comparison.stopValue});
+ const last=computer.getRecentDecisions().at(-1);
+ assert.equal(last.risk.ownBest,undefined);
+ assert.equal(last.risk.opponentBest,undefined);
+ assert.doesNotMatch(JSON.stringify(last),/m8-3/);
+});

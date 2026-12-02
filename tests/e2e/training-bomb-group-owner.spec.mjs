@@ -136,3 +136,54 @@ test('native readiness loss invalidates stale Bomb advice with identical card ID
  await expect(page.locator('#trainingCoachText')).toContainText('A Bomb is not allowed for this family.');
  await expect(page.locator('#playerHand .matchable')).toHaveCount(1);
 });
+
+for(const viewport of [{name:'PC',width:1440,height:900},{name:'Android',width:390,height:844}]){
+ test('owner Star equivalent table targets both highlight on '+viewport.name,async({page})=>{
+  await page.setViewportSize(viewport);
+  await page.goto('/',{waitUntil:'domcontentloaded'});
+  await page.setContent(`<!doctype html><html lang="en"><body>
+   <button id="trainingModeBtn">Training</button><aside id="trainingCoachPanel" hidden>
+    <strong id="trainingCoachTitle">RECOMMENDED MOVE</strong><p id="trainingCoachText">Play Star Blue Stripe onto Star Single.</p>
+    <button id="trainingCoachDismiss">Close</button></aside>
+   <div id="playerHand"><button class="hand-card" data-card-id="m10-1">Star Picture</button>
+    <button class="hand-card" data-card-id="m10-2">Star Blue Stripe</button></div>
+   <div id="floor"><button class="floor-card" data-card-id="m10-3">Star Single</button>
+    <button class="floor-card" data-card-id="m10-4">Star Single</button></div>
+   <div id="playerCaptured"></div><div id="aiCaptured"></div></body></html>`);
+  await page.evaluate(()=>{globalThis.GoStopEngine={masterDeck:[
+   {id:'m10-1',month:10,type:'animal',flags:[]},{id:'m10-2',month:10,type:'ribbon',ribbonSet:'blue',flags:[]},
+   {id:'m10-3',month:10,type:'pi',flags:[]},{id:'m10-4',month:10,type:'pi',flags:[]}
+  ]};});
+  await page.addScriptTag({path:'dev-site/training-advice-logic.js'});
+  await page.addScriptTag({path:'dev-site/training-recommendation-preserver.js'});
+  await page.locator('#trainingModeBtn').click();
+  await page.evaluate(()=>{
+   document.querySelector('[data-card-id="m10-2"]').classList.add('matchable');
+   document.querySelector('[data-card-id="m10-3"]').classList.add('training-recommended');
+   document.getElementById('trainingCoachPanel').hidden=false;
+   globalThis.__chosen=[];
+   document.querySelectorAll('#floor button').forEach(el=>el.addEventListener('click',()=>globalThis.__chosen.push(el.dataset.cardId)));
+  });
+  await expect(page.locator('#trainingCoachText')).toContainText('onto either Star Single');
+  await expect(page.locator('#floor .training-recommended')).toHaveCount(2);
+  await expect(page.locator('#playerHand .matchable')).toHaveCount(1);
+  for(const id of ['m10-3','m10-4'])await page.locator('#floor [data-card-id="'+id+'"]').click();
+  expect(await page.evaluate(()=>globalThis.__chosen)).toEqual(['m10-3','m10-4']);
+  await page.locator('#trainingCoachDismiss').click();
+  await expect(page.locator('#floor .dev-training-equivalent-target')).toHaveCount(0);
+ });
+}
+
+test('isolated presentation observer records the five-bird milestone and captured art failures',async({page})=>{
+ await page.goto('/',{waitUntil:'domcontentloaded'});
+ await page.setContent(`<!doctype html><html><body><button id="trainingModeBtn">Training</button>
+ <div id="aiCaptured"><img class="captured-mini" data-card-id="m8-3" src="data:image/png;base64,invalid"></div>
+ <div id="playerCaptured"></div><div class="cpu-chip active-turn">Computer</div>
+ <div id="milestoneOverlay"><div id="milestoneTitle">5-BIRDIES!</div><div id="milestoneCards"><div data-card-id="m8-2"></div></div>
+ <div id="milestoneBirds"><span>🐦</span><span>🐦</span><span>🐦</span><span>🐦</span><span>🐦</span></div></div></body></html>`);
+ await page.addScriptTag({path:'dev-site/training-presentation-diagnostics.js'});
+ await page.locator('#trainingModeBtn').click();
+ await page.evaluate(()=>document.getElementById('milestoneOverlay').classList.add('show'));
+ await expect.poll(()=>page.evaluate(()=>globalThis.GoStopDevTrainingPresentationDiagnostics.getRecentEvents().some(x=>x.type==='captured-art-error'&&x.cardId==='m8-3'))).toBe(true);
+ await expect.poll(()=>page.evaluate(()=>globalThis.GoStopDevTrainingPresentationDiagnostics.getRecentEvents().some(x=>x.type==='milestone'&&x.birds===5&&x.activeSide==='computer'))).toBe(true);
+});

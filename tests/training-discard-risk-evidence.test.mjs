@@ -110,3 +110,25 @@ test('locked-in discard wording is gated by complete visible family and translat
  const invalidDeck=deck.filter(card=>card.id!=='m9-4');
  assert.equal(logic.lockedDiscardReason('m9-1',state,invalidDeck,'en','Daisy Sake Cup'),null);
 });
+
+test('Hill Single warning separates five Birdies points from one Single point',()=>{
+ const v={hand:['m8-3','m12-4','m12-1'],floor:[],humanCaptured:['m12-2','m12-3','m8-4'],
+ computerCaptured:['m2-1','m4-1','m1-3','m1-4','m2-3','m2-4','m3-3','m3-4','m5-3','m6-3','m11-3']};
+ const risk=logic.discardDanger('m8-3',v,deck,engine.scorePlayer);
+ assert.equal(risk.evidence.matchingId,'m8-2');
+ assert.equal(risk.maximumGain,6);
+ assert.equal(risk.bonus,'godori');
+ assert.deepEqual(risk.evidence.breakdown,[{category:'singles',points:1,afterCount:11,beforeCount:10},{category:'godori',points:5}]);
+ const copy=logic.riskyDiscardCopy('Willow 2x Single','Hill Single',risk,'en','Hill Bird Picture');
+ assert.match(copy,/5-BIRDIES for 5 points/);
+ assert.match(copy,/1 point from effective Singles/);
+ assert.match(copy,/total gain: 6 points/);
+ assert.doesNotMatch(copy,/11 effective Singles for 6 points/);
+});
+test('equivalent Star Singles are both valid; unlike types and unknown families are not',()=>{
+ const v={hand:['m10-1','m10-2'],floor:['m10-3','m10-4']};
+ assert.deepEqual(logic.equivalentFloorTargets('m10-2','m10-3',v,deck),v.floor);
+ assert.match(logic.equivalentFloorCopy('Star Blue Stripe','Star Single'),/either Star Single/);
+ assert.deepEqual(logic.equivalentFloorTargets('m10-2','m10-3',{...v,hand:['m10-2']},deck),[]);
+ assert.deepEqual(logic.equivalentFloorTargets('m10-3','m10-1',{hand:['m10-3','m10-4'],floor:['m10-1','m10-2']},deck),[]);
+});
