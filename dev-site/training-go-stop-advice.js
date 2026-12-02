@@ -490,7 +490,7 @@ function adjust(){
   hasMatch:false,remainingHand:context.hand.length,
   publicOneTurnCeiling:enumerated?.opponentCeiling??maximum
  }));
- const bankNoMatch=!nextMatch?.locked&&context.opponentScore>=3;
+ const bankNoMatch=!!(enumerated||evidence)&&!nextMatch?.locked&&context.opponentScore>=3;
  const firstPoopGo=firstPoopEarlyGo({
   formula:$('decisionText')?.textContent||'',
   remainingDeck:Number(String($('deckCount')?.textContent||$('deckCountTop')?.textContent||'').match(/\d+/)?.[0]||0),

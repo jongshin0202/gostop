@@ -61,7 +61,7 @@ test('family override does not activate in ordinary Solo play',async({page})=>{
  await expect.poll(()=>page.evaluate(()=>globalThis.GoStopTrainingRecommendationDev.getStatus().active)).toBe(false);
 });
 async function goFixture(page,{training=true}={}){
- await page.goto('/',{waitUntil:'domcontentloaded'});
+ await page.goto('/training-learning/test-fixture.html',{waitUntil:'domcontentloaded'});
  await page.setContent(`<!doctype html><html lang="en"><body>
  <button id="trainingModeBtn">Training</button><button id="playSoloBtn">Solo</button>
  <section class="opponent-zone"><div class="cpu-status-component">

@@ -79,7 +79,7 @@ await copyFile(join(root,'offline-invites/client.js'),join(output,'dev-offline-i
 const htmlPath=join(output,'index.html');
 let html=await readFile(htmlPath,'utf8');
 if(!html.includes('</head>'))throw new Error('Missing HTML head for isolated Training dialog layout');
-html=html.replace('</head>','  <link rel="stylesheet" href="dev-training-special-advice.css?v=20261030-1">\n  <link rel="stylesheet" href="dev-training-recommendation-preserver.css?v=20261201-bomb-group1">\n  <link rel="stylesheet" href="dev-training-context-coach.css?v=20261031-1">\n  <link rel="stylesheet" href="dev-training-cpu-go-visibility.css?v=20261108-go1">\n  <link rel="stylesheet" href="dev-training-opening-review.css?v=20261101-hand-visible-1">\n</head>');
+html=html.replace('</head>','  <link rel="stylesheet" href="dev-training-special-advice.css?v=20261030-1">\n  <link rel="stylesheet" href="dev-training-recommendation-preserver.css?v=20261201-bomb-group1">\n  <link rel="stylesheet" href="dev-training-context-coach.css?v=20261031-1">\n  <link rel="stylesheet" href="dev-training-cpu-go-visibility.css?v=20261201-gostop30-go">\n  <link rel="stylesheet" href="dev-training-opening-review.css?v=20261101-hand-visible-1">\n</head>');
 const oldRuntimeConfig='runtime-config.js?v=20260925-6';
 if(!html.includes(oldRuntimeConfig))throw new Error('Unexpected dev runtime-config script reference');
 html=html.replace(oldRuntimeConfig,'runtime-config.js?v=20261029-dev-cloudflare-1');

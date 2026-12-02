@@ -211,3 +211,17 @@ test('two-turn search carries the changed floor and cannot score the same captur
  assert.equal(turn.opponentTwoTurnThreat({...scene,budget:1}),null);
  assert.equal(turn.opponentTwoTurnThreat({...scene,opponentScore:6}),true);
 });
+
+test('a six-point immediate ceiling can still allow a distinct seven-point route next round',()=>{
+ const cards=Array.from({length:4},(_,family)=>Array.from({length:4},(_,card)=>({
+  id:'m'+(family+1)+'-'+(card+1),month:family+1,type:'pi',flags:[]
+ }))).flat();
+ const priority=['m1-2','m2-2','m4-3','m3-2','m4-4'];
+ const deck=[...priority.map(id=>cards.find(c=>c.id===id)),...cards.filter(c=>!priority.includes(c.id))];
+ const goalCards=['m1-1','m2-1','m3-1'];
+ const scorePlayer=({captured})=>({total:captured.filter(c=>goalCards.includes(c.id)).length});
+ const scene={deck,floorIds:goalCards,ownHandIds:['m4-1','m4-2'],
+  scorePlayer,opponentHandSize:2,opponentScore:4,remainingDeck:5};
+ assert.equal(turn.assessTwoSides(scene).opponentCeiling,6);
+ assert.equal(turn.opponentTwoTurnThreat(scene),true);
+});
