@@ -102,3 +102,14 @@ test('do not promise a 5-BIRDIES route once the opponent captured another requir
   'Rose Stripe onto Rose Single',choice,'en');
  assert.doesNotMatch(explanation,/5-BIRDIES/);
 });
+
+test('take Bush Picture now while Pine Bright is securely reserved',()=>{
+ const state={handIds:['m1-2','m7-3'],floorIds:['m1-1','m7-1'],
+  ownCapturedIds:['m1-3'],opponentCapturedIds:['m1-4'],deck,scorePlayer:engine.scorePlayer,
+  recommendedHandId:'m1-2',recommendedFloorId:'m1-1'};
+ const choice=safe.select(state);
+ assert.equal(choice?.handId,'m7-3');
+ assert.equal(choice?.floorId,'m7-1');
+ assert.equal(choice?.locked,true);
+ assert.equal(safe.select({...state,opponentCapturedIds:[]}),null);
+});

@@ -594,7 +594,7 @@ test('one last matching card and zero-point opponent changes native STOP advice 
  await showGoStopChoice(page,{opponentScore:0,hasMatch:true});
  await expect(page.locator('#goBtn')).toHaveClass(/training-choice-recommended/);
  await expect(page.locator('#stopBtn')).not.toHaveClass(/training-choice-recommended/);
- await expect(page.locator('#trainingCoachText')).toContainText('matches Rose card on the table');
+ await expect(page.locator('#trainingCoachText')).toContainText('Your Rose card can capture Rose card');
  await page.locator('#goBtn').click();
  await expect(page.locator('#trainingFeedbackDialog')).toBeHidden();
  expect(server.items).toHaveLength(0,'following corrected advice is no disagreement');
@@ -695,7 +695,7 @@ test('one opponent point with maximum next-turn table capture below seven and a 
  await showGoStopChoice(page,{opponentScore:1,hasMatch:true,handCount:2,withScorer:true});
  await expect(page.locator('#goBtn')).toHaveClass(/training-choice-recommended/);
  await expect(page.locator('#stopBtn')).not.toHaveClass(/training-choice-recommended/);
- await expect(page.locator('#trainingCoachText')).toContainText('below 7');
+ await expect(page.locator('#trainingCoachText')).toContainText('points next turn');
  await page.locator('#goBtn').click();
  await expect(page.locator('#trainingFeedbackDialog')).toBeHidden();
  expect(server.items).toHaveLength(0);

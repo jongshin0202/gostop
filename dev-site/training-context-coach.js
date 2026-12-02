@@ -152,40 +152,22 @@ function updateCopy(){
  const highlightedFloor=floor.querySelector('.floor-card.training-recommended[data-card-id]')?.dataset.cardId;
  const possibleFloor=rec.floor||highlightedFloor||
   (matchingHandChoices.length===1?matchingHandChoices[0].floorId:null);
- if(normalMove&&!rec.riskOverride&&!rec.bombBlankOverride&&!rec.familyPriority&&!rec.safeTwoPriority&&handId&&possibleFloor&&floorMatch&&
-    logic.captureComparison&&logic.captureComparisonCopy){
-  const result=logic.captureComparison(v,handId,possibleFloor,deck,globalThis.GoStopEngine?.scorePlayer);
-  if(result){
-   const other=result.alternative;
-   const moveLabel=(h,f)=>cardName(h)===cardName(f)?cardName(h):cardName(h)+' onto '+cardName(f);
-   const more=logic.captureComparisonCopy(
-    moveLabel(handId,possibleFloor),moveLabel(other.h,other.f),result,locale());
-   // For secured Willow, keep genuine scoring thresholds (e.g. Rose
-   // reaching 10 Singles) but replace the redundant immediate-score
-   // comparison with the reason Willow can safely wait.
-   if(more&&result.matchingHandCount===1&&result.selected.h===result.alternative.h&&
-      result.selected.f!==result.alternative.f){
-    // One hand card with two table targets is NOT two secured future captures.
-    // Retain the action, replace generic target-comparison paragraphs.
-    const action=next.match(/^[^.!?。]+[.!?。]/)?.[0]||'';
-    next=(action||'Play '+cardName(handId)+' onto '+cardName(possibleFloor)+'.')+
-     ' '+more;
-   }else if(more&&result.alternative.secured&&!result.selected.secured){
-    next=next.replace(/\s*Take [^.]+ now; it advances your score more than [^.]+\.$/i,'');
-    if(!next.includes(more))next=(next+' '+more).trim();
-   }else if(more&&!next.includes(more))next=(next+' '+more).trim();
-  }
- }
- // Replace generic capture chatter only when the frozen game scorer proves
- // this exact hand/table pair crosses the five-Stripe, +1 point threshold.
- // Leave more complex protected overrides and multi-option comparisons intact.
+ // Replace lengthy ordinary capture explanations with the action and
+ // concrete scoring or timing evidence. Native special-action copy stays intact.
  if(normalMove&&handId&&possibleFloor&&floorMatch&&!rec.riskOverride&&
-    !rec.bombBlankOverride&&!rec.familyPriority&&!rec.safeTwoPriority&&
+    !rec.bombBlankOverride&&!rec.familyPriority&&!rec.safeTwoPriority&&!rec.modelPriority&&
     captureOptions.some(c=>c.handId===handId&&c.floorId===possibleFloor)){
-  const immediate=logic.immediateStripePointReason?.(
-   handId,possibleFloor,v,deck,globalThis.GoStopEngine?.scorePlayer,locale(),
-   cardName(handId),cardName(possibleFloor));
-  if(immediate)next=immediate;
+  const lang=locale(),h=cardName(handId),f=cardName(possibleFloor);
+  const score=globalThis.GoStopEngine?.scorePlayer;
+  const gain=logic.verifiedCaptureGain(handId,possibleFloor,v,deck,score,lang);
+  const stripe=logic.immediateStripePointReason?.(handId,possibleFloor,v,deck,score,lang,h,f);
+  const result=logic.captureComparison(v,handId,possibleFloor,deck,score);
+  const label=(a,b)=>cardName(a)===cardName(b)?cardName(a):cardName(a)+' onto '+cardName(b);
+  const compare=result&&logic.captureComparisonCopy(label(handId,possibleFloor),
+   label(result.alternative.h,result.alternative.f),result,lang);
+  const action=logic.onlyCaptureText(handId,possibleFloor,lang,h,f).match(/^[^.!?。]+[.!?。]/)?.[0];
+  if(stripe)next=stripe;
+  else if(action&&(gain||compare||!forced))next=[action,gain,compare].filter(Boolean).join(' ');
  }
 
  // If two same-month cards are in hand and the only table match can be

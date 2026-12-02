@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 
-async function setup(page,{mode='safe'}={}){
+async function setup(page,{mode='safe',goCount=0}={}){
  await page.goto('/training-learning/test-fixture.html',{waitUntil:'domcontentloaded'});
  const hand=mode==='safe'?['m1-4']:['m4-1'];
  const floor=mode==='safe'?['m1-1','m2-1']:['m1-1','m2-1','m3-1'];
@@ -10,10 +10,11 @@ async function setup(page,{mode='safe'}={}){
  <div id="trainingCoachPanel"><b id="trainingCoachTitle">Go / Stop Advice</b><p id="trainingCoachText">STOP. Generic comeback risk.</p></div>
  <div id="playerHand"></div><div id="floor"></div><div id="playerCaptured"></div><div id="aiCaptured"></div>
  <span id="playerScore">7</span><span id="aiScore">${mode==='safe'?2:4}</span>
- <span id="goCount">0</span>
+ <div class="player-status-component"><span id="playerMultiplier"></span><span class="go-count-badge">${goCount?goCount+' GO':''}</span></div>
  <dialog id="decisionDialog"><button id="goBtn" class="${mode==='safe'?'':'training-choice-recommended'}">GO</button>
  <button id="stopBtn" class="${mode==='safe'?'training-choice-recommended':''}">STOP</button></dialog>
  </body></html>`);
+ await page.addScriptTag({path:'game-engine.js'});
  await page.evaluate(({hand,floor,ownCaptured})=>{
   const card=(id)=>'<span class="hand-card" data-card-id="'+id+'"></span>';
   const fc=(id)=>'<span class="floor-card" data-card-id="'+id+'"></span>';
@@ -22,6 +23,7 @@ async function setup(page,{mode='safe'}={}){
   document.getElementById('floor').innerHTML=floor.map(fc).join('');
   document.getElementById('playerCaptured').innerHTML=ownCaptured.map(cap).join('');
   globalThis.GoStopEngine={
+   calculateSettlement:globalThis.GoStopEngine.calculateSettlement,
    masterDeck:[1,2,3,4].flatMap(month=>[1,2,3,4].map(n=>({
     id:'m'+month+'-'+n,month,type:'pi',flags:[]
    }))),
@@ -37,8 +39,14 @@ test('Training STOP becomes GO when opponent has no visible seven-point route an
  await expect(page.locator('#goBtn')).toHaveClass(/training-choice-recommended/);
  await expect(page.locator('#stopBtn')).not.toHaveClass(/training-choice-recommended/);
  await expect(page.locator('#trainingCoachText')).toContainText('GO.');
- await expect(page.locator('#trainingCoachText')).toContainText('below 7');
+ await expect(page.locator('#trainingCoachText')).toContainText('points next turn');
 });
+test('the rendered player GO badge controls the third-GO multiplier explanation',async({page})=>{
+ await setup(page,{goCount:2});
+ await expect(page.locator('#goBtn')).toHaveClass(/training-choice-recommended/);
+ await expect(page.locator('#trainingCoachText')).toContainText('Banking after this GO multiplies the base score by 2.');
+});
+
 test('Training GO becomes STOP when opponent can reach seven and user has no scoring match',async({page})=>{
  await setup(page,{mode:'risk'});
  await expect(page.locator('#stopBtn')).toHaveClass(/training-choice-recommended/);

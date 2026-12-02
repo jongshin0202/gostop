@@ -36,23 +36,20 @@ for(const viewport of [{name:'PC',width:1440,height:900},{name:'Android',width:3
   await page.setViewportSize({width:viewport.width,height:viewport.height});
   await setup(page);
   const status=await page.evaluate(()=>globalThis.GoStopTrainingRecommendationDev.getStatus());
-  expect(status.riskOverride).toBe(false);
+  expect(status.riskOverride).toBe(true);
   expect(status.hand).toBe('m5-3');
   await expect(page.locator('#trainingCoachText')).not.toContainText('could let the computer complete 1 immediate points');
   await expect(page.locator('#trainingCoachText')).not.toContainText('If the computer has');
  });
 }
-test('real opponent ten-Singles route is explained with matching card and exact scoring threshold',async({page})=>{
+test('real opponent ten-Singles route is explained with a short, exact scoring consequence',async({page})=>{
  await setup(page,{actualRisk:true});
  const status=await page.evaluate(()=>globalThis.GoStopTrainingRecommendationDev.getStatus());
  expect(status.riskOverride).toBe(true);
  expect(status.hand).toBe('m3-4');
  const coach=page.locator('#trainingCoachText');
  await expect(coach).toContainText('Discard Cherry Single.');
- await expect(coach).toContainText('The only possible matching card is Cherry Bright');
- await expect(coach).toContainText('would not give the computer an immediate point');
- await expect(coach).toContainText('If the computer has Iris Single');
- await expect(coach).toContainText('10 effective Singles for 1 point');
+ await expect(coach).toContainText('Discarding Iris Single could give the computer 1 point by reaching 10 effective Singles.');
  await expect(coach).not.toContainText('1 immediate points');
 });
 test('outside Training Mode the protected game advice is not rewritten',async({page})=>{

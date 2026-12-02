@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-async function setup(page,{nativeStar=false,thirdBlue=false,onlyStar=false,shaken=false}={}){
+async function setup(page,{nativeStar=false,thirdBlue=false,onlyStar=false,shaken=false,pineBush=false}={}){
  await page.goto('/training-learning/test-fixture.html',{waitUntil:'domcontentloaded'});
  await page.setContent([
  '<!doctype html><html lang="en"><body>',
@@ -18,6 +18,16 @@ async function setup(page,{nativeStar=false,thirdBlue=false,onlyStar=false,shake
  '<dialog id="gukjinDialog"></dialog><dialog id="decisionDialog"></dialog>',
  '<dialog id="resultDialog"></dialog></body></html>'
  ].join(''));
+ if(pineBush)await page.evaluate(()=>{
+  document.querySelector('#playerHand').innerHTML=
+   '<button class="hand-card matchable" data-card-id="m1-2" title="Pine Red Stripe">Pine Red Stripe</button>'+
+   '<button class="hand-card" data-card-id="m7-3" title="Bush Single">Bush Single</button>';
+  document.querySelector('#floor').innerHTML=
+   '<button class="floor-card training-recommended" data-card-id="m1-1" title="Pine Bright">Pine Bright</button>'+
+   '<button class="floor-card" data-card-id="m7-1" title="Bush Picture">Bush Picture</button>';
+  document.querySelector('#playerCaptured').innerHTML='<img class="captured-mini" data-card-id="m1-3">';
+  document.querySelector('#aiCaptured').innerHTML='<img class="captured-mini" data-card-id="m1-4">';
+ });
  await page.addScriptTag({path:'game-engine.js'});
  await page.addScriptTag({path:'dev-site/training-safe-two-table.js'});
  await page.addScriptTag({path:'dev-site/training-advice-logic.js'});
@@ -27,12 +37,12 @@ async function setup(page,{nativeStar=false,thirdBlue=false,onlyStar=false,shake
  });
  await page.addScriptTag({path:'dev-site/training-recommendation-preserver.js'});
  await page.locator('#trainingModeBtn').click();
- await page.evaluate(({nativeStar,onlyStar})=>{
+ await page.evaluate(({nativeStar,onlyStar,pineBush})=>{
   document.getElementById('trainingCoachText').textContent=
-   nativeStar||onlyStar?'Play Star Single onto Star Picture. No demonstrated immediate scoring advantage.':
+   pineBush?'Play Pine Red Stripe onto Pine Bright.':nativeStar||onlyStar?'Play Star Single onto Star Picture. No demonstrated immediate scoring advantage.':
    'Play Willow 2x Single onto Willow Stripe. No demonstrated immediate scoring advantage.';
   document.getElementById('trainingCoachPanel').hidden=false;
- },{nativeStar,onlyStar});
+ },{nativeStar,onlyStar,pineBush});
  await expect.poll(()=>page.evaluate(()=>globalThis.GoStopTrainingRecommendationDev.getStatus().locked)).toBe(true);
 }
 for(const viewport of [{name:'PC',width:1440,height:900},{name:'Android portrait',width:390,height:844}]){
@@ -86,3 +96,15 @@ test('Solo mode does not rewrite advice',async({page})=>{
  await page.waitForTimeout(150);
  await expect(page.locator('#trainingCoachText')).toHaveText('No demonstrated immediate scoring advantage.');
 });
+
+for(const viewport of [{width:1440,height:900},{width:384,height:832},{width:412,height:915}]){
+ test('Bush capture stays recommended while Pine Bright is secured at width '+viewport.width,async({page})=>{
+  await page.setViewportSize(viewport);
+  await setup(page,{pineBush:true});
+  await expect(page.locator('#playerHand [data-card-id="m7-3"]')).toHaveClass(/matchable/);
+  await expect(page.locator('#floor [data-card-id="m7-1"]')).toHaveClass(/training-recommended/);
+  await expect(page.locator('#floor [data-card-id="m1-1"]')).not.toHaveClass(/training-recommended/);
+  await expect(page.locator('#trainingCoachText')).toHaveText(
+   'Play Bush Single onto Bush Picture. Pine is locked in and secured for your next turn.');
+ });
+}

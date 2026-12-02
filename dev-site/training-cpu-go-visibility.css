@@ -1,6 +1,6 @@
 /* Development Training only. Replace the unreliable native AI Go callout
  * with a fixed-position accessible GO! attached to the computer zone. */
-html.dev-training-cpu-go-monitor #goCallout.go-callout-ai.show{
+html.dev-training-cpu-go-monitor:has(#devTrainingCpuGo:not([hidden])) #goCallout.go-callout-ai.show{
  visibility:hidden!important;
 }
 .dev-training-cpu-go-announce{
@@ -8,6 +8,7 @@ html.dev-training-cpu-go-monitor #goCallout.go-callout-ai.show{
  color:#5cff7a;font:900 clamp(54px,14vw,102px)/1 Impact,"Arial Black",system-ui,sans-serif;
  letter-spacing:-.04em;-webkit-text-stroke:3px #07591b;
  text-shadow:0 5px 0 #063c17,0 10px 22px #000a,0 0 24px #65ff79;
+ min-inline-size:1.65em;min-block-size:1em;
  pointer-events:none;text-align:center;
 }
 .dev-training-cpu-go-announce[hidden]{display:none!important}

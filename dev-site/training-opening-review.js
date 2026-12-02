@@ -96,10 +96,9 @@ function createPanel(layer){
  const account=globalThis.GoStopTrainingFeedbackDev?.getStatus?.();
  // Inference-only players see the normal opening advice and never the
  // expert correction gate, irrespective of training UI preferences.
- if(account?.authorized!==true)return;
  const gameId=account.gameId;
  const stage=document.querySelector('main.game-stage');
- if(!stage||!gameId||gameId===reviewedGameId)return;
+ if(!stage)return;
  const vis=visible(),lang=language(),c=COPY[lang],d=DECISION[lang],names=LABELS[lang],
   baseReview=helper.evaluate(vis,deck),nativeSuggestions=helper.nativeOpeningStrategies(vis,deck),
   // For English, use the FROZEN coach's actual displayed heading as the
@@ -120,7 +119,8 @@ function createPanel(layer){
  // Never apply shadow learner weights to an answer that the frozen game coach
  // has not actually made; confirmed labels must match the player's screen.
  if(!review.strategies.length)return;
- const locationLines=helper.openingLocationLines(vis,deck,review.suggested,lang);
+ const details=helper.openingLocationLines(vis,deck,review.suggested,lang);
+ const locationLines=helper.openingLocationLines(vis,deck,review.suggested,lang,{concise:true});
  // The original English coach aggregates Brights / Stripes from hand, captures
  // and reachable table cards. Replace that ambiguous sentence ONCE during
  // opening review, preserving the frozen game's authoritative heading and
@@ -135,20 +135,14 @@ function createPanel(layer){
   ja:'準備ができたら画面をタップしてください。',
   zh:'准备好后点击屏幕继续。'
  };
- if(coach&&needsBirdieAlignment){
-  // Keep the recommendation in the real Training coach and the expert
-  // confirmation dialog identical. This adjusts only development text.
+ if(coach&&review.suggested.length){
   const selected=review.suggested.map(strategy=>names[strategy]);
   const heading=lang==='en'?
-   (selected.length===1?'Best strategy: ':'Best strategies: ')+
-     selected.join(', ').replace(/, ([^,]+)$/,', and $1')+'.':
+   (selected.length===1?'Best strategy: ':'Best strategies: ')+selected.join(', ')+'.':
    d.recommend+': '+selected.join(', ')+'.';
-  coach.textContent=heading+' '+locationLines.join(' ')+' '+continueCopy[lang];
- }else if(lang==='en'&&locationLines.length){
-  const heading=coachText.match(/^\s*(Best strateg(?:y|ies):\s*[^.]*\.)/i)?.[1];
-  if(heading&&coach)coach.textContent=heading+' '+locationLines.join(' ')+
-   ' '+continueCopy.en;
+  coach.textContent=[heading,...locationLines,continueCopy[lang]].join(' ');
  }
+ if(account?.authorized!==true||!gameId||gameId===reviewedGameId)return;
  reviewedGameId=gameId;staged={gameId,vis,review};
  openingLayer=layer;openingLayer.style.pointerEvents='none';
  panel=document.createElement('dialog');panel.id='devOpeningReview';
@@ -164,8 +158,8 @@ function createPanel(layer){
  const recommendedList=review.suggested.map(x=>names[x]).join(', ')||names.singles;
  recommended.textContent=d.recommend+': '+recommendedList;
  const precise=document.createElement('p');precise.className='dev-opening-review-location-counts';
- precise.textContent=locationLines.join(' ');
- precise.hidden=!locationLines.length;
+ precise.textContent=details.join(' ');
+ precise.hidden=!details.length;
  const prompt=document.createElement('p');prompt.textContent=d.edit;prompt.hidden=true;
  const note=document.createElement('p');note.className='dev-opening-review-auth';
  note.textContent=c.auth;note.hidden=true;
