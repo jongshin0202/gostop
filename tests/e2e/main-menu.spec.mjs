@@ -860,6 +860,8 @@ test('development guest Training Quit confirmation NO stays in game and YES retu
   await installHarness(page,{guest:true});
   await page.goto('/',{waitUntil:'domcontentloaded'});
   await page.addScriptTag({path:'dev-site/main-ui-integrity.js'});
+  // The real dev build loads this guard. The root-page harness must too.
+  await page.addScriptTag({path:'dev-site/training-dialog-order.js'});
   const menu=page.locator('#soloStartOverlay');
   await expect(page.locator('#accountLoginBtn')).toBeVisible();
   await page.locator('#friendlyGamingBtn').click();
@@ -873,7 +875,17 @@ test('development guest Training Quit confirmation NO stays in game and YES retu
   await clickThroughOpeningSpecials('#quitNoBtn');
   await expect(page.locator('#quitConfirmDialog')).toHaveJSProperty('open',false);
   await expect(menu).toBeHidden();
-  await clickThroughOpeningSpecials('#newGameBtn');
+  // A genuine terminal result may be restored after NO; use its native
+  // Quit control in that case instead of clicking through a modal.
+  if(await page.locator('#resultDialog').evaluate(d=>d.open)){
+    await page.locator('#resultQuitBtn').click();
+  }else{
+    try{await clickThroughOpeningSpecials('#newGameBtn');}
+    catch(error){
+      if(!await page.locator('#resultDialog').evaluate(d=>d.open))throw error;
+      await page.locator('#resultQuitBtn').click();
+    }
+  }
   await expect(page.locator('#quitConfirmDialog')).toHaveJSProperty('open',true);
   await clickThroughOpeningSpecials('#quitYesBtn');
   await expect(page.locator('#quitConfirmDialog')).toHaveJSProperty('open',false);
