@@ -69,7 +69,7 @@ test('safe Cherry discard names the conditional Willow 5-Picture threat directly
  };
  const copy=logic.safestDiscardExplanation(state,deck,score,'en',id=>names[id]||id);
  assert.match(copy,/^Discard Cherry Single\./);
- assert.match(copy,/Discarding Willow Picture could give the computer 1 point by reaching 5 Pictures\./);
+ assert.match(copy,/Discarding Willow Picture could give the computer 1 point by reaching 5 Pictures\. Keep Willow Picture in your hand\./);
  assert.doesNotMatch(copy,/No capture is available|only possible matching card/);
  for(const locale of ['ko','es','fr','de','ja','zh'])
   assert.ok(logic.safestDiscardExplanation(state,deck,score,locale,id=>names[id]||id),locale);
@@ -100,4 +100,14 @@ test('verified capture gain names every scoring component and omits fictional po
  assert.equal(logic.verifiedCaptureGain('m4-4','m4-1',state,deck,score,'en'),
   'This pair adds 6 points from 5-BIRDIES + Singles.');
  assert.equal(logic.verifiedCaptureGain('m4-4','m4-1',{...state,humanCaptured:[]},deck,score,'en'),'');
+});
+
+test('opening Stripe capture requires an exposed target and a live set',()=>{
+ const pick=logic.exposedGoalStripe;
+ const visible={hand:['m2-3','m7-3','m7-4'],floor:['m2-2','m7-1'],
+  humanCaptured:[],computerCaptured:[]};
+ assert.deepEqual(pick(['red-stripes'],visible,deck),{handId:'m2-3',floorId:'m2-2'});
+ assert.equal(pick(['blue-stripes'],visible,deck),null);
+ assert.equal(pick(['red-stripes'],{...visible,computerCaptured:['m1-2']},deck),null);
+ assert.equal(pick(['red-stripes'],{...visible,humanCaptured:['m2-1','m2-4']},deck),null);
 });

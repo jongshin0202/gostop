@@ -6,7 +6,7 @@ const cards=[
  {id:'m2-4',month:2,type:'pi',flags:[]},
  ...[4,5,6,7,8].map(month=>({id:'m'+month+'-4',month,type:'pi',flags:[]}))
 ];
-async function setup(page,{authorized=true,locale='en',scenario=null}={}){
+async function setup(page,{authorized=true,locale='en',scenario=null,liveAdvice=false}={}){
  await page.goto('/training-learning/test-fixture.html',{waitUntil:'domcontentloaded'});
  await page.setContent(`<!DOCTYPE html><html lang="${locale}"><body>
  <button id="trainingModeBtn">Training</button><button id="playSoloBtn">Solo</button><button id="quitYesBtn">Quit</button>
@@ -33,6 +33,11 @@ async function setup(page,{authorized=true,locale='en',scenario=null}={}){
  await page.addScriptTag({path:'dev-site/training-opening-evidence.js'});
  await page.addScriptTag({path:'dev-site/training-opening-review.js'});
  await page.addStyleTag({path:'dev-site/training-opening-review.css'});
+ if(liveAdvice){
+  for(const path of ['game-engine.js','dev-site/training-card-labels.js','dev-site/training-advice-logic.js',
+   'dev-site/training-family-capture-priority.js','dev-site/training-recommendation-preserver.js'])
+   await page.addScriptTag({path});
+ }
  await page.locator('#trainingModeBtn').click();
  await page.evaluate(()=>{
   const layer=document.createElement('div');layer.className='training-opening-dismiss-layer';
@@ -318,4 +323,42 @@ test('confirmed opening feedback never saves a Shake/Bomb goal or changes eviden
  expect(submissions[0].selected).not.toContain('shake-bomb');
  expect(submissions[0].selected).toContain('brights');
  expect(submissions[0].evidence).toHaveLength(12);
+});
+
+test('confirmed Red Stripes override Bush and an unrelated single on consecutive turns',async({page})=>{
+ await setup(page,{liveAdvice:true});
+ const review=page.locator('#devOpeningReview');
+ await review.getByRole('button',{name:'No, change strategies'}).click();
+ await review.locator('input[value="singles"]').uncheck();
+ await review.locator('input[value="red-stripes"]').check();
+ await review.getByRole('button',{name:'Submit my strategies'}).click();
+ await expect(review).toHaveCount(0);
+ const render=async({hand,floor,captured,originalHand,originalFloor})=>{
+  await page.evaluate(({hand,floor,captured,originalHand,originalFloor})=>{
+   document.getElementById('playerHand').innerHTML=hand.map(id=>
+    '<button class="hand-card '+(id===originalHand?'matchable':'')+'" data-card-id="'+id+'">'+id+'</button>').join('');
+   document.getElementById('floor').innerHTML=floor.map(id=>
+    '<div class="floor-card '+(id===originalFloor?'training-recommended':'')+'" data-card-id="'+id+'">'+id+'</div>').join('');
+   document.getElementById('playerCaptured').innerHTML=captured.map(id=>
+    '<span class="captured-mini" data-card-id="'+id+'"></span>').join('');
+   document.getElementById('trainingCoachTitle').textContent='Recommended Move';
+   document.getElementById('trainingCoachText').textContent='Original move.';
+   document.getElementById('trainingCoachPanel').hidden=false;
+  },{hand,floor,captured,originalHand,originalFloor});
+ };
+ await render({hand:['m2-3','m7-3','m7-4'],floor:['m2-2','m7-1'],captured:[],
+  originalHand:'m7-3',originalFloor:'m7-1'});
+ await expect(page.locator('#playerHand [data-card-id="m2-3"]')).toHaveClass(/matchable/);
+ await expect(page.locator('#floor [data-card-id="m2-2"]')).toHaveClass(/training-recommended/);
+ await expect(page.locator('#trainingCoachText')).toHaveText(
+  'Play Plum Single onto Plum Red Stripe. It’s part of your opening strategy, and the computer could take it first.');
+ await page.evaluate(()=>{document.getElementById('playerHand').replaceChildren();});
+ await expect.poll(()=>page.evaluate(()=>GoStopTrainingRecommendationDev.getStatus().locked)).toBe(false);
+ await render({hand:['m3-4','m7-3'],floor:['m3-2','m7-1'],captured:['m2-2','m2-3'],
+  originalHand:'m7-3',originalFloor:'m7-1'});
+ await expect(page.locator('#playerHand [data-card-id="m3-4"]')).toHaveClass(/matchable/);
+ await expect(page.locator('#floor [data-card-id="m3-2"]')).toHaveClass(/training-recommended/);
+ await expect(page.locator('#trainingCoachText')).toContainText('Cherry Red Stripe');
+ await page.locator('#quitYesBtn').click();
+ expect(await page.evaluate(()=>GoStopDevOpeningReview.getRoundGoals())).toEqual([]);
 });

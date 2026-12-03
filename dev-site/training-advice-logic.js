@@ -664,6 +664,15 @@ const DISCARD_CONSEQUENCE={
  ja:(n,r)=>n+'を捨てると相手に'+r+'を与える可能性があります。',
  zh:(n,r)=>'弃掉'+n+'可能让对手获得'+r+'。'
 };
+const KEEP_CARD_COPY={
+ en:n=>'Keep '+n+' in your hand.',
+ ko:n=>n+'은 손에 남겨 두세요.',
+ es:n=>'Conserva '+n+' en tu mano.',
+ fr:n=>'Gardez '+n+' en main.',
+ de:n=>'Behalte '+n+' auf der Hand.',
+ ja:n=>n+'は手札に残しましょう。',
+ zh:n=>'把'+n+'留在手中。'
+};
 function discardRiskSentence(name,risk,locale){
  const copy=DANGER_COPY[locale];
  const e=risk.evidence;
@@ -685,15 +694,53 @@ function safestDiscardExplanation(visible={},deck=[],scorePlayer=null,
  const action=(DISCARD_ACTION[lang])(name);
  const secured=lockedDiscardReason(best.cardId,visible,deck,lang,name);
  const alternatives=ranked.alternatives
-  .filter(r=>r.maximumGain>0&&r.maximumGain>=best.maximumGain&&r.evidence)
+  .filter(r=>r.maximumGain>best.maximumGain&&r.evidence)
   .slice(0,2)
-  .map(r=>discardRiskSentence(label(r.cardId),r,lang));
+  .map(r=>{
+   const alternative=label(r.cardId);
+   return discardRiskSentence(alternative,r,lang)+' '+KEEP_CARD_COPY[lang](alternative);
+  });
  const reason=secured||(!alternatives.length&&best.maximumGain?
   discardRiskSentence(name,best,lang):'');
  return [action,reason,...alternatives].filter(Boolean).join(' ');
 }
 
-const api=Object.freeze({monthOf,securedDiscard,lockedDiscardReason,trainingTripleMatchGroups,trainingBombReadyGroups,trainingBombReadyReason,trainingNormalTripleReason,familyPairTimingReason,safestDiscardExplanation,immediateStripePointReason,drawTargetScore,recommendDrawTarget,stripePotential,captureOptions,onlyCaptureOption,onlyCaptureText,discardDanger,safestDiscard,riskyDiscardCopy,captureComparison,captureComparisonCopy,verifiedCaptureGain,equivalentFloorTargets,equivalentFloorCopy,discardText,recommendBombBlank,bombBlankText,bombOnlyText,T,options,cardsFor});
+const STRIPE_GOALS={
+ 'red-stripes':'red','blue-stripes':'blue','plain-stripes':'grass'
+};
+function exposedGoalStripe(goals,visible,deck){
+ const hand=cardsFor(visible.hand,deck);
+ const floor=cardsFor(visible.floor,deck);
+ const opponent=new Set(visible.computerCaptured);
+ const known=new Set([...visible.hand,...visible.floor,...visible.humanCaptured,...opponent]);
+ for(const goal of goals){
+  const set=STRIPE_GOALS[goal];
+  if(!set)continue;
+  const stripes=deck.filter(c=>c.type==='ribbon'&&c.ribbonSet===set);
+  if(stripes.length!==3||stripes.some(c=>opponent.has(c.id)))continue;
+  for(const stripe of stripes){
+   if(!floor.includes(stripe)||!deck.some(c=>c.month===stripe.month&&!known.has(c.id)))continue;
+   const matches=hand.filter(c=>c.month===stripe.month)
+    .sort((a,b)=>drawTargetScore(b,visible,deck)-drawTargetScore(a,visible,deck));
+   if(matches.length)return {handId:matches[0].id,floorId:stripe.id};
+  }
+ }
+ return null;
+}
+const GOAL_STRIPE_COPY={
+ en:'It’s part of your opening strategy, and the computer could take it first.',
+ ko:'시작 전략에 필요한 띠입니다. 상대가 먼저 먹기 전에 지금 먹으세요.',
+ es:'Captura esta cinta ahora. Ayuda a tu estrategia inicial y el rival podría llevársela.',
+ fr:'Prenez ce ruban maintenant. Il sert votre stratégie de départ et l’adversaire pourrait le prendre.',
+ de:'Fange dieses Band jetzt. Es passt zu deiner Startstrategie und der Gegner könnte es sonst nehmen.',
+ ja:'開始時の作戦に必要な短冊です。相手に取られる前に取りましょう。',
+ zh:'现在收下这张短册。它符合开局策略，对手也可能抢先收走。'
+};
+function exposedGoalStripeText(handId,floorId,locale,handName,floorName){
+ const action=onlyCaptureText(handId,floorId,locale,handName,floorName).match(/^[^.!?。]+[.!?。]/)?.[0];
+ return [action,GOAL_STRIPE_COPY[locale]||GOAL_STRIPE_COPY.en].filter(Boolean).join(' ');
+}
+const api=Object.freeze({exposedGoalStripe,exposedGoalStripeText,monthOf,securedDiscard,lockedDiscardReason,trainingTripleMatchGroups,trainingBombReadyGroups,trainingBombReadyReason,trainingNormalTripleReason,familyPairTimingReason,safestDiscardExplanation,immediateStripePointReason,drawTargetScore,recommendDrawTarget,stripePotential,captureOptions,onlyCaptureOption,onlyCaptureText,discardDanger,safestDiscard,riskyDiscardCopy,captureComparison,captureComparisonCopy,verifiedCaptureGain,equivalentFloorTargets,equivalentFloorCopy,discardText,recommendBombBlank,bombBlankText,bombOnlyText,T,options,cardsFor});
 root.GoStopDevTrainingAdviceLogic=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
