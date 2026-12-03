@@ -201,6 +201,22 @@ const familyCopy={
  ja:(h,f)=>h+'を'+f+'に出しましょう。同じ月の手札が2枚あるので先に取りましょう。',
  zh:(h,f)=>'用'+h+'配对'+f+'。手中有两张同月牌，先收这一组。'
 };
+function openingStripeOverride(originalTitle){
+ const lang=document.documentElement.lang||'en';
+ if(originalTitle.toLocaleUpperCase()!==(BLANK_TITLES[lang]||BLANK_TITLES.en))return null;
+ const goals=globalThis.GoStopDevOpeningReview?.getRoundGoals?.();
+ const logic=globalThis.GoStopDevTrainingAdviceLogic;
+ const deck=globalThis.GoStopEngine?.masterDeck;
+ if(!goals?.length||!logic||!deck)return null;
+ const visible={...bombVisible(),
+  humanCaptured:cardIds('#playerCaptured .captured-mini[data-card-id]'),
+  computerCaptured:cardIds('#aiCaptured .captured-mini[data-card-id]')};
+ const choice=logic.exposedGoalStripe(goals,visible,deck);
+ if(!choice)return null;
+ const {handId,floorId}=choice;
+ return {...choice,familyPriority:true,text:logic.exposedGoalStripeText(
+  handId,floorId,lang,cardLabel(handId),cardLabel(floorId))};
+}
 function familyCaptureOverride(currentHandId,currentFloorId){
  const deck=globalThis.GoStopEngine?.masterDeck||[];
  const picked=family?.select?.({
@@ -411,6 +427,7 @@ function sync(){
     bombBlankOverride(recommendedFloor?.dataset.cardId||null,originalTitle)||
     reservedPileOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null)||
     shakenOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null)||
+    openingStripeOverride(originalTitle)||
     safeTwoTableOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null)||
     familyCaptureOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null)||
     captureInsteadOfDiscard(recommendedFloor?.dataset.cardId||null,originalTitle)||

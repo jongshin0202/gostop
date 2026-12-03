@@ -77,6 +77,7 @@ function visible(){return {hand:ids('#playerHand .hand-card[data-card-id]'),
  floor:ids('#floor .floor-card[data-card-id]'),
  humanCaptured:ids('#playerCaptured .captured-mini[data-card-id]'),
  computerCaptured:ids('#aiCaptured .captured-mini[data-card-id]')};}
+let roundGoals=[],strategyLayer=null;
 let active=false,panel=null,reviewedGameId=null,openingLayer=null,busy=false,staged=null,queued=false,resizeReview=null;
 function clear(){
  if(resizeReview){
@@ -96,7 +97,7 @@ function createPanel(layer){
  const account=globalThis.GoStopTrainingFeedbackDev?.getStatus?.();
  // Inference-only players see the normal opening advice and never the
  // expert correction gate, irrespective of training UI preferences.
- const gameId=account.gameId;
+ const gameId=account?.gameId;
  const stage=document.querySelector('main.game-stage');
  if(!stage)return;
  const vis=visible(),lang=language(),c=COPY[lang],d=DECISION[lang],names=LABELS[lang],
@@ -119,6 +120,7 @@ function createPanel(layer){
  // Never apply shadow learner weights to an answer that the frozen game coach
  // has not actually made; confirmed labels must match the player's screen.
  if(!review.strategies.length)return;
+ if(strategyLayer!==layer){strategyLayer=layer;roundGoals=review.suggested.slice();}
  const details=helper.openingLocationLines(vis,deck,review.suggested,lang);
  const locationLines=helper.openingLocationLines(vis,deck,review.suggested,lang,{concise:true});
  // The original English coach aggregates Brights / Stripes from hand, captures
@@ -207,7 +209,13 @@ function createPanel(layer){
     suggested:data.review.suggested,selected:choice==='confirmed'?selected:[],
     evidence:data.review.evidence,visible:data.vis
    });
-   if(result?.ok){continueGame();return;}
+   if(result?.ok){
+    if(staged===data){
+     if(choice==='confirmed')roundGoals=selected.slice();
+     continueGame();
+    }
+    return;
+   }
    throw new Error('No acknowledgement');
   }catch(_){status.textContent=c.error;}
   finally{busy=false;if(panel)controls.forEach(button=>button.disabled=false);}
@@ -244,6 +252,7 @@ function scan(){
  queued=false;
  if(!active)return;
  const layer=document.querySelector('.training-opening-dismiss-layer');
+ if(!layer)strategyLayer=null;
  if(layer&&!panel&&!busy)createPanel(layer);
  if(panel&&!layer){clear();}
 }
@@ -261,10 +270,12 @@ document.addEventListener('gostop-training-expert-authorized',()=>{
 const observer=new MutationObserver(schedule);
 observer.observe(document.body,{childList:true,subtree:false});
 document.addEventListener('click',event=>{
- if(event.target?.closest?.('#trainingModeBtn')){active=true;reviewedGameId=null;refreshModel();schedule();}
- else if(event.target?.closest?.('#playSoloBtn,#quitYesBtn,#resultQuitBtn')){active=false;clear();}
+ if(event.target?.closest?.('#trainingModeBtn')){active=true;reviewedGameId=null;roundGoals=[];strategyLayer=null;refreshModel();schedule();}
+ else if(event.target?.closest?.('#playAgainBtn,#newGameYesBtn')){roundGoals=[];strategyLayer=null;}
+ else if(event.target?.closest?.('#playSoloBtn,#quitYesBtn,#resultQuitBtn')){active=false;roundGoals=[];strategyLayer=null;clear();}
 },{capture:true});
 Object.defineProperty(globalThis,'GoStopDevOpeningReview',{configurable:true,value:Object.freeze({
+ getRoundGoals:()=>roundGoals.slice(),
  getStatus:()=>({active,visible:!!panel,gameId:staged?.gameId||null,
   suggested:staged?.review?.suggested||[],modelExamples:staged?.review?.modelExamples||0})
 })});
