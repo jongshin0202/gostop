@@ -83,7 +83,7 @@ function visible(){return {hand:ids('#playerHand .hand-card[data-card-id]'),
  floor:ids('#floor .floor-card[data-card-id]'),
  humanCaptured:ids('#playerCaptured .captured-mini[data-card-id]'),
  computerCaptured:ids('#aiCaptured .captured-mini[data-card-id]')};}
-let roundGoals=[],strategyLayer=null;
+let roundGoals=[],strategyLayer=null,roundReview=null;
 let active=false,panel=null,reviewedGameId=null,openingLayer=null,busy=false,staged=null,queued=false,resizeReview=null;
 function clear(){
  if(resizeReview){
@@ -125,10 +125,10 @@ function createPanel(layer){
     (displayedSuggestions||nativeSuggestions)).filter(x=>SELECTABLE_STRATEGIES.includes(x))};
  // Freeze the applied recommendation once per opening. Render it identically
  // in the coach, expert review and downstream round-goal priority.
- const review=helper.rankViableOpening(baselineReview,vis,deck,downloadedOpeningModel);
+ const review=strategyLayer===layer&&roundReview?roundReview:helper.rankViableOpening(baselineReview,vis,deck,downloadedOpeningModel);
  if(!review.strategies.length)return;
  if(strategyLayer!==layer){
-  strategyLayer=layer;roundGoals=review.suggested.slice();
+  strategyLayer=layer;roundReview=review;roundGoals=review.suggested.slice();
   appliedModelVersion=review.modelVersion||null;
   appliedModelExamples=review.modelExamples||0;
  }else if(account?.authorized!==true||gameId===reviewedGameId)return;
@@ -264,7 +264,7 @@ function scan(){
  queued=false;
  if(!active)return;
  const layer=document.querySelector('.training-opening-dismiss-layer');
- if(!layer)strategyLayer=null;
+ if(!layer){strategyLayer=null;roundReview=null;}
  if(layer&&!panel&&!busy){
   if(strategyLayer!==layer&&modelPending&&Date.now()<modelDeadline)return;
   createPanel(layer);

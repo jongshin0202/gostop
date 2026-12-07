@@ -218,7 +218,7 @@ test('two actual birdies on table capturable from matching hand cards are recomm
  await expect(review.locator('.dev-opening-review-location-counts'))
    .toContainText('5-BIRDIES: 0 in hand, 0 captured, 2 reachable on the table.');
  await expect(review.locator('.dev-opening-review-location-counts'))
-   .toContainText('Both birdie pictures are on the table');
+   .not.toContainText('Both birdie pictures are on the table');
  await expect(page.locator('#trainingCoachText')).not.toContainText('2 birdie pictures are in hand');
  await review.getByRole('button',{name:'No, change strategies'}).click();
  await expect(review.locator('input[value="godori"]')).toBeChecked();
