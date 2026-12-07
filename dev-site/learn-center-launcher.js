@@ -25,11 +25,11 @@
  const headerButton=document.createElement('button');
  headerButton.type='button';headerButton.id='learnCenterBtn';headerButton.className='glass-btn';
  headerButton.textContent='Learning Center';
- headerButton.setAttribute('aria-label','Open video and illustrated learning center');
+ headerButton.setAttribute('aria-label','Open illustrated How to Play guide');
  oldButton.insertAdjacentElement('afterend',headerButton);
  const insideButton=document.createElement('button');
  insideButton.type='button';insideButton.id='learnCenterOpenFromTutorial';insideButton.className='learn-center-cta';
- insideButton.textContent='NEW · Video & Illustrated Guide ↗';
+ insideButton.textContent='Illustrated How to Play Guide ↗';
  const controls=existingDialog.querySelector('.tutorial-video-actions');
  controls?.appendChild(insideButton);
  const overlay=document.createElement('section');
@@ -37,7 +37,7 @@
  overlay.id='learnCenterModal';overlay.hidden=true;
  overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');
  overlay.setAttribute('aria-label','GoStop Live learning center');
- overlay.innerHTML='<div class="learn-center-modal-head"><strong>GoStop Live! · Learning Center</strong><button class="learn-center-close" id="learnCenterClose" type="button" aria-label="Close guide and return to game">✕ &nbsp; Back to Game</button></div><iframe id="learnCenterFrame" title="GoStop Live video and illustrated guide" loading="lazy"></iframe>';
+ overlay.innerHTML='<div class="learn-center-modal-head"><strong>GoStop Live! · Learning Center</strong><button class="learn-center-close" id="learnCenterClose" type="button" aria-label="Close guide and return to game">✕ &nbsp; Back to Game</button></div><iframe id="learnCenterFrame" title="GoStop Live illustrated How to Play guide" loading="lazy"></iframe>';
  document.body.appendChild(overlay);
  const frame=overlay.querySelector('#learnCenterFrame');
  const close=overlay.querySelector('#learnCenterClose');
@@ -53,6 +53,8 @@
   overlay.hidden=true;
   if(previousFocus?.isConnected)previousFocus.focus();
  }
+ // Development-only routing: the original How to Play button now opens the content-first guide. The frozen tutorial dialog remains available in source.
+ oldButton.addEventListener('click',event=>{event.preventDefault();event.stopImmediatePropagation();open();},{capture:true});
  headerButton.addEventListener('click',open);
  insideButton.addEventListener('click',open);
  close.addEventListener('click',hide);

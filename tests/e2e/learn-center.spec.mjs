@@ -37,6 +37,7 @@ test('standalone guide loads 8 chapters, 12 real-card families and all rules sec
 });
 test('chaptered walkthrough supports play, pause, next, seeking and a 90-second quick tour',async({page})=>{
  await openGuide(page);
+ await page.locator('#optionalMedia > summary').click();
  await page.locator('#filmPlay').click();
  await expect(page.locator('#filmPlay')).toHaveAttribute('aria-label','Pause walkthrough');
  await page.waitForTimeout(600);
@@ -60,6 +61,7 @@ test('chaptered walkthrough supports play, pause, next, seeking and a 90-second 
 });
 test('caption toggle, playback speed and optional narration keep the guide accessible',async({page})=>{
  await openGuide(page);
+ await page.locator('#optionalMedia > summary').click();
  await page.locator('#filmCaptions').click();
  await expect(page.locator('#filmCaption')).toBeHidden();
  await page.locator('#filmCaptions').click();
@@ -81,6 +83,7 @@ test('search filters guide sections with no external network or player-state mut
 });
 test('PC and mobile controls render separately and switch without losing the guide',async({page})=>{
  await openGuide(page);
+ await page.locator('#learnTabUse').click();
  await expect(page.locator('#desktopControls')).toBeVisible();
  await expect(page.locator('#mobileControls')).toBeHidden();
  await page.locator('#mobileGuideTab').click();
@@ -101,17 +104,15 @@ test('mobile learning center remains readable with no horizontal overflow',async
  await expect(page.locator('#controls')).toBeVisible();
  await page.locator('#mobileGuideTab').click();
  await expect(page.locator('#mobileControls')).toBeVisible();
+ await page.locator('#optionalMedia > summary').click();
  await page.locator('#quickTourBtn').click();
  await expect(page.locator('#totalTime')).toHaveText('1:30');
 });
-test('game retains existing How-to dialog and provides new learning center entry',async({page})=>{
+test('game routes How to Play directly to the illustrated guide, preserves original dialog',async({page})=>{
  await openGame(page);
  await expect(page.locator('#learnCenterBtn')).toBeVisible();
+ await expect(page.locator('#howToDialog')).toBeAttached();
  await page.locator('#howToBtn').click();
- await expect(page.locator('#howToDialog')).toHaveJSProperty('open',true);
- await expect(page.locator('[data-tutorial-film="app"]')).toBeVisible();
- await expect(page.locator('#learnCenterOpenFromTutorial')).toBeVisible();
- await page.locator('#learnCenterOpenFromTutorial').click();
  await expect(page.locator('#howToDialog')).toHaveJSProperty('open',false);
  await expect(page.locator('#learnCenterModal')).toBeVisible();
  const frame=page.frameLocator('#learnCenterFrame');
@@ -134,9 +135,86 @@ test('mobile reaches learning center through existing How-to while main controls
  await openGame(page);
  await expect(page.locator('#learnCenterBtn')).toBeHidden();
  await page.locator('#howToBtn').click();
- await page.locator('#learnCenterOpenFromTutorial').click();
  await expect(page.locator('#learnCenterModal')).toBeVisible();
  await expect(page.frameLocator('#learnCenterFrame').locator('#guideTitle')).toBeAttached();
  await page.locator('#learnCenterClose').click();
  await expect(page.locator('#learnCenterModal')).toBeHidden();
+});
+
+test('original 48-card encyclopedia matches canonical game deck and art URL exactly',async({page})=>{
+ await openGuide(page);
+ const rows=await page.evaluate(()=>Array.from(document.querySelectorAll('#familyGallery .deck-card')).map(el=>({id:el.dataset.cardId,src:el.querySelector('img').getAttribute('src'),label:el.querySelector('figcaption').textContent})));
+ const deck=await page.evaluate(()=>GoStopEngine.masterDeck);
+ expect(rows).toHaveLength(48);expect(new Set(rows.map(x=>x.id)).size).toBe(48);
+ for(const c of deck){
+  const row=rows.find(x=>x.id===c.id);
+  expect(row.src).toBe('https://commons.wikimedia.org/wiki/Special:Redirect/file/'+encodeURIComponent(c.file).replace(/%2F/g,'/'));
+  expect(row.label).toBeTruthy();
+ }
+ for(const [filter,count] of [['bright',5],['animal',9],['bird',3],['ribbon',10],['pi',24],['double',3],['all',48]]){
+  await page.locator('[data-deck-filter="'+filter+'"]').click();
+  await expect(page.locator('#familyGallery .deck-card')).toHaveCount(count);
+  await expect(page.locator('#deckFilterStatus')).toContainText('Showing '+count+' of 48');
+ }
+});
+test('worked scoring examples and practice lab use actual native scoring without mutating a game',async({page})=>{
+ await openGuide(page);
+ await expect(page.locator('#optionalMedia')).not.toHaveAttribute('open','');
+ await expect(page.locator('#workedExamples')).toContainText('7 pts');
+ await expect(page.locator('#workedExamples')).toContainText('12 base');
+ await expect(page.locator('#workedExamples')).toContainText('96 final points');
+ await page.locator('#loadBirdies').click();
+ await expect(page.locator('#labResult')).toContainText('5 base points');
+ await expect(page.locator('#labResult')).toContainText('5-BIRDIES included');
+ await page.locator('#loadHighScore').click();
+ await expect(page.locator('#labResult')).toContainText('12 base points');
+ await page.locator('#clearLab').click();
+ await expect(page.locator('#labResult')).toContainText('0 base points');
+ await page.locator('[data-lab-card="m9-1"]').click();
+ await expect(page.locator('#labResult')).toContainText('1 Pictures');
+ await page.locator('#labSakeMode').selectOption('pi');
+ await expect(page.locator('#labResult')).toContainText('2 Single units');
+ await expect(page.locator('#labResult')).toContainText('0 Pictures');
+});
+
+test('three tabs separate rules, controls and modes; keyboard and global search work',async({page})=>{
+ await openGuide(page);
+ await expect(page.getByRole('tab',{name:'How to Play'})).toHaveAttribute('aria-selected','true');
+ await expect(page.locator('#cards')).toBeVisible();
+ await expect(page.locator('#controls')).toBeHidden();await expect(page.locator('#friends')).toBeHidden();
+ await page.locator('#learnTabUse').click();
+ await expect(page.locator('#controls')).toBeVisible();await expect(page.locator('#cards')).toBeHidden();
+ await expect(page.locator('#cross-device')).toContainText('Continue Active Game?');
+ await expect(page.locator('#cross-device')).toContainText('Return to PC');
+ await expect(page.locator('#game-screen img')).toHaveCount(11);
+ await page.locator('#learnTabUse').focus();await page.keyboard.press('ArrowRight');
+ await expect(page.locator('#learnTabModes')).toBeFocused();
+ await expect(page.locator('#learnTabModes')).toHaveAttribute('aria-selected','true');
+ await expect(page.locator('#friends')).toBeVisible();await expect(page.locator('#training')).toBeVisible();
+ for(const label of ['Friends','Requests','History','Recommended','Search'])await expect(page.locator('#friends .social-guide').getByRole('heading',{name:label,exact:true})).toHaveCount(1);
+ for(const label of ['Auto Match','Browse Top 10','Search Player'])await expect(page.locator('#competition')).toContainText(label);
+ await expect(page.locator('#friendly')).toContainText('Create Room / Share Link');
+ await expect(page.locator('#friendly')).toContainText('Copy Link');
+ await page.locator('#guideSearch').fill('flick');
+ await expect(page.locator('#learnTabUse')).toHaveAttribute('aria-selected','true');
+ await expect(page.locator('#controls')).toBeVisible();
+ await expect(page.locator('#searchCount')).toContainText('across all tabs');
+ await page.locator('#clearSearch').click();
+ await expect(page.locator('#game-screen')).toBeVisible();
+ await page.locator('#learnTabModes').click();await page.locator('#training a[href="#scores"]').click();
+ await expect(page.locator('#learnTabPlay')).toHaveAttribute('aria-selected','true');await expect(page.locator('#scores')).toBeVisible();
+});
+test('mobile tabs do not overflow; deep link selects Friends without a game mutation',async({page})=>{
+ await page.setViewportSize({width:384,height:823});
+ await page.route('https://commons.wikimedia.org/**',route=>route.abort());
+ await page.goto(GUIDE+'#friends',{waitUntil:'domcontentloaded'});
+ await expect(page.locator('#learnTabModes')).toHaveAttribute('aria-selected','true');
+ await expect(page.locator('#friends')).toBeVisible();
+ for(const id of ['learnTabUse','learnTabPlay','learnTabModes']){
+  await page.locator('#'+id).click();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(388);
+ }
+ await page.locator('#guideSearch').fill('unfriend');
+ await expect(page.locator('#friends')).toBeVisible();
+ await expect(page.locator('#searchCount')).toContainText('matching section');
 });
