@@ -83,6 +83,7 @@ test('search filters guide sections with no external network or player-state mut
 });
 test('PC and mobile controls render separately and switch without losing the guide',async({page})=>{
  await openGuide(page);
+ await page.locator('#learnTabUse').click();
  await expect(page.locator('#desktopControls')).toBeVisible();
  await expect(page.locator('#mobileControls')).toBeHidden();
  await page.locator('#mobileGuideTab').click();
@@ -174,4 +175,46 @@ test('worked scoring examples and practice lab use actual native scoring without
  await page.locator('#labSakeMode').selectOption('pi');
  await expect(page.locator('#labResult')).toContainText('2 Single units');
  await expect(page.locator('#labResult')).toContainText('0 Pictures');
+});
+
+test('three tabs separate rules, controls and modes; keyboard and global search work',async({page})=>{
+ await openGuide(page);
+ await expect(page.getByRole('tab',{name:'How to Play'})).toHaveAttribute('aria-selected','true');
+ await expect(page.locator('#cards')).toBeVisible();
+ await expect(page.locator('#controls')).toBeHidden();await expect(page.locator('#friends')).toBeHidden();
+ await page.locator('#learnTabUse').click();
+ await expect(page.locator('#controls')).toBeVisible();await expect(page.locator('#cards')).toBeHidden();
+ await expect(page.locator('#cross-device')).toContainText('Continue Active Game?');
+ await expect(page.locator('#cross-device')).toContainText('Return to PC');
+ await expect(page.locator('#game-screen img')).toHaveCount(11);
+ await page.locator('#learnTabUse').focus();await page.keyboard.press('ArrowRight');
+ await expect(page.locator('#learnTabModes')).toBeFocused();
+ await expect(page.locator('#learnTabModes')).toHaveAttribute('aria-selected','true');
+ await expect(page.locator('#friends')).toBeVisible();await expect(page.locator('#training')).toBeVisible();
+ for(const label of ['Friends','Requests','History','Recommended','Search'])await expect(page.locator('#friends .social-guide').getByRole('heading',{name:label,exact:true})).toHaveCount(1);
+ for(const label of ['Auto Match','Browse Top 10','Search Player'])await expect(page.locator('#competition')).toContainText(label);
+ await expect(page.locator('#friendly')).toContainText('Create Room / Share Link');
+ await expect(page.locator('#friendly')).toContainText('Copy Link');
+ await page.locator('#guideSearch').fill('flick');
+ await expect(page.locator('#learnTabUse')).toHaveAttribute('aria-selected','true');
+ await expect(page.locator('#controls')).toBeVisible();
+ await expect(page.locator('#searchCount')).toContainText('across all tabs');
+ await page.locator('#clearSearch').click();
+ await expect(page.locator('#game-screen')).toBeVisible();
+ await page.locator('#learnTabModes').click();await page.locator('#training a[href="#scores"]').click();
+ await expect(page.locator('#learnTabPlay')).toHaveAttribute('aria-selected','true');await expect(page.locator('#scores')).toBeVisible();
+});
+test('mobile tabs do not overflow; deep link selects Friends without a game mutation',async({page})=>{
+ await page.setViewportSize({width:384,height:823});
+ await page.route('https://commons.wikimedia.org/**',route=>route.abort());
+ await page.goto(GUIDE+'#friends',{waitUntil:'domcontentloaded'});
+ await expect(page.locator('#learnTabModes')).toHaveAttribute('aria-selected','true');
+ await expect(page.locator('#friends')).toBeVisible();
+ for(const id of ['learnTabUse','learnTabPlay','learnTabModes']){
+  await page.locator('#'+id).click();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(388);
+ }
+ await page.locator('#guideSearch').fill('unfriend');
+ await expect(page.locator('#friends')).toBeVisible();
+ await expect(page.locator('#searchCount')).toContainText('matching section');
 });

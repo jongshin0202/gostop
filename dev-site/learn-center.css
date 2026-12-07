@@ -76,3 +76,27 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #20
 @media(max-width:1000px){.family-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}.lab-cards{grid-template-columns:repeat(6,minmax(0,1fr))}}
 @media(max-width:720px){.family-gallery{grid-template-columns:1fr}.family-gallery article{padding:12px}.family-gallery .mini-row{gap:8px}.family-gallery .deck-card .hwatu-card{max-width:76px}.deck-card figcaption{font-size:.75rem}.scoring-sets,.worked-examples,.multiplier-grid{grid-template-columns:1fr}.deck-summary>div{padding:9px 3px}.deck-summary span{font-size:.67rem}.lab-cards{grid-template-columns:repeat(4,minmax(0,1fr))}.lab-card span{font-size:.69rem}.example-cards .deck-card{width:49px}.guide-block .block-head{margin-bottom:12px}}
 @media print{.optional-media,.card-filter,.lab-toolbar,.score-lab{display:none!important}.family-gallery{grid-template-columns:repeat(3,minmax(0,1fr))}.illustrated-example,.family-gallery article,.settlement-demo{break-inside:avoid}}
+
+/* Three accessible learning tabs, with global search counts. */
+.learning-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:6px;margin:0 0 20px;background:#e5e9df;border:1px solid #d6dfd2;border-radius:14px}
+.learning-tabs button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;text-align:left;border:1px solid transparent;border-radius:10px;padding:15px;background:transparent;color:#2d4938;min-width:0;position:relative;overflow-wrap:anywhere}
+.learning-tabs button b{font-size:.98rem}.learning-tabs button small{font-size:.75rem;line-height:1.35;color:#617667}
+.learning-tabs button[aria-selected=true]{background:#234b37;color:#fff;border-color:#1e412f;box-shadow:0 3px 9px #183a2926}.learning-tabs button[aria-selected=true] small{color:#d3e5d3}
+.tab-matches{font-size:.72rem;font-weight:700;border:1px solid currentColor;border-radius:5px;padding:2px 6px}.tab-matches[hidden],.topic-nav a[hidden],[data-learn-panel][hidden],#practice[hidden]{display:none!important}
+[data-learn-panel]:focus-visible{outline:2px solid #3b7650;outline-offset:4px}
+.gesture-grid,.instruction-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px 0}
+.gesture-grid article,.instruction-cards article,.social-guide article,.status-guide article{min-width:0;border:1px solid #e1e7da;border-radius:12px;background:#f7f9f3;padding:15px}
+.gesture-grid h4,.instruction-cards h4,.social-guide h4,.status-guide h4{margin:0 0 10px;font-size:1rem}
+.gesture-art{display:grid;place-items:center;min-height:108px;background:#214e37;border-radius:9px;padding:10px}
+.gesture-art .card-row,.table-zone .card-row{display:flex;justify-content:center;flex-wrap:wrap;gap:5px}
+.gesture-art .hwatu-card,.table-zone .hwatu-card{width:43px;height:auto}
+.gesture-grid p,.instruction-cards p,.social-guide p,.status-guide p,.instruction-flow li,.two-column li{color:#4a6251;font-size:.86rem;line-height:1.6;margin:8px 0 0}
+.instruction-flow{margin:12px 0;padding-left:24px}.instruction-flow li{padding:4px 0 6px 4px}
+.table-explainer{background:#173f2e;padding:13px;border-radius:14px;display:grid;gap:9px;color:#f4ead3}
+.table-zone{background:#244e3a;border:1px solid #d5bf8238;padding:12px;border-radius:10px;display:grid;gap:7px;text-align:center;justify-items:center}
+.table-zone span{font-size:.78rem;color:#e3eada}.table-zone b{font-size:.9rem}
+.social-guide,.status-guide{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}
+.inline-guide-link{text-decoration:underline;color:#2f6644;font-weight:700}
+.draw-pile-symbol{display:grid;place-content:center;text-align:center;height:110px;color:#567660;font-size:2rem;font-weight:800;gap:4px}.draw-pile-symbol small{font-size:.6rem;letter-spacing:.08em}
+@media(max-width:720px){.learning-tabs{gap:3px;padding:4px}.learning-tabs button{padding:9px 6px;gap:3px}.learning-tabs button b{font-size:.78rem}.learning-tabs button small{font-size:.61rem}.gesture-grid,.instruction-cards,.social-guide,.status-guide{grid-template-columns:1fr}.draw-pile-symbol{height:86px}.gesture-art{min-height:95px}.gesture-art .hwatu-card{width:50px}}
+@media print{.learning-tabs{display:none!important}[data-learn-panel][hidden]{display:block!important}}
