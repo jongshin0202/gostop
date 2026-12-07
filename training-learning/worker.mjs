@@ -3,6 +3,8 @@
  * All requests require a verified session on the isolated development authority.
  */
 import learner from './learner.js';
+import sakeLearner from './sake-cup-learner.js';
+const {SakeCupDecisionRanker,contextFromVisible}=sakeLearner;
 import {prepareReleaseSnapshot,snapshotDigest} from './release-snapshot.mjs';
 import {recordCompletedTrainingGame,recordSuccessfulDevelopmentModelUpdate} from './update-cadence.mjs';
 import {SpecialDecisionRanker,legalSpecialActions} from './special-learner.mjs';
@@ -128,17 +130,17 @@ export class TrainingLearningStore{
       const summary=await this.ctx.storage.get('summary')||{};
       const version=summary.developmentModelVersion;
       if(!Number.isSafeInteger(version)||version<1)return json(EMPTY_INFERENCE);
-      const [card,opening,goStop,special]=await Promise.all([
+      const [card,opening,goStop,special,sakeCup]=await Promise.all([
         this.ctx.storage.get('activeCardModel'),
         this.ctx.storage.get('activeOpeningModel'),
         this.ctx.storage.get('activeGoStopModel'),
-        this.ctx.storage.get('activeSpecialModel')
+        this.ctx.storage.get('activeSpecialModel'),this.ctx.storage.get('activeSakeCupModel')
       ]);
       return json({...EMPTY_INFERENCE,developmentModelVersion:version,
         activeCardModel:publicModel(card,version),
         activeOpeningModel:publicModel(opening,version,true),
         activeGoStopModel:publicModel(goStop,version),
-        activeSpecialModel:publicModel(special,version)});
+        activeSpecialModel:publicModel(special,version),...(sakeCup?.examples>0?{activeSakeCupModel:publicModel(sakeCup,version)}:{})});
     }
     if(request.method==='GET'&&path==='/shared-inference'){
       return json(await this.ctx.storage.get('sharedInference')||EMPTY_INFERENCE);
@@ -151,13 +153,13 @@ export class TrainingLearningStore{
       const candidate={...EMPTY_INFERENCE,developmentModelVersion:version};
       for(const [name,opening] of [
         ['activeCardModel',false],['activeOpeningModel',true],
-        ['activeGoStopModel',false],['activeSpecialModel',false]]){
+        ['activeGoStopModel',false],['activeSpecialModel',false],['activeSakeCupModel',false]]){
         if(incoming[name]==null)continue;
         candidate[name]=publicModel(incoming[name],version,opening);
         if(!candidate[name])return fail('INVALID_ACTIVATED_MODEL',400);
       }
       if(!candidate.activeCardModel&&!candidate.activeOpeningModel&&
-         !candidate.activeGoStopModel&&!candidate.activeSpecialModel)
+         !candidate.activeGoStopModel&&!candidate.activeSpecialModel&&!candidate.activeSakeCupModel)
         return fail('EMPTY_ACTIVATED_MODEL',400);
       const previous=await this.ctx.storage.get('sharedInference');
       if(Number(previous?.developmentModelVersion||0)>version)
@@ -169,6 +171,8 @@ export class TrainingLearningStore{
       const state=await this.ctx.storage.get('summary')||{feedbackCount:0,confirmedCount:0,trainingGames:0};
       const model=await this.ctx.storage.get('model')||new ExpertRanker().export();
       const specialModel=await this.ctx.storage.get('specialModel')||new SpecialDecisionRanker().export();
+      const sakeCupModel=await this.ctx.storage.get('sakeCupModel')||new SakeCupDecisionRanker().export();
+      const activeSakeCupModel=await this.ctx.storage.get('activeSakeCupModel')||null;
       const openingModel=await this.ctx.storage.get('openingModel')||new OpeningStrategyRanker().export();
       const goStopModel=await this.ctx.storage.get('goStopModel')||new GoStopDecisionRanker().export();
       const activeOpeningModel=await this.ctx.storage.get('activeOpeningModel')||null;
@@ -186,7 +190,7 @@ export class TrainingLearningStore{
         weights:activeCard.weights
       }:null;
       return json({ok:true,...state,model,specialModel,openingModel,goStopModel,
-        activeCardModel,activeOpeningModel,activeGoStopModel});
+        activeCardModel,activeOpeningModel,activeGoStopModel,sakeCupModel,activeSakeCupModel});
     }
     if(request.method==='GET'&&path==='/release-snapshot'){
       const summary=await this.ctx.storage.get('summary')||{};
@@ -195,6 +199,8 @@ export class TrainingLearningStore{
         active[key]=await this.ctx.storage.get('active'+name+'Model');
         draft[key]=await this.ctx.storage.get(key==='card'?'model':key+'Model');
       }
+      active.sakeCup=await this.ctx.storage.get('activeSakeCupModel')||new SakeCupDecisionRanker().export();
+      draft.sakeCup=await this.ctx.storage.get('sakeCupModel')||new SakeCupDecisionRanker().export();
       const result=prepareReleaseSnapshot(summary,active,draft);
       if(!result.ok)return fail(result.error,409);
       return json({ok:true,snapshot:{...result.payload,sha256:await snapshotDigest(result.payload)}});
@@ -249,10 +255,11 @@ export class TrainingLearningStore{
       if(!validId(body?.gameId)||!validId(body?.feedbackId)||!['mine','recommended','unsure'].includes(body?.choice))
         return fail('INVALID_FEEDBACK',400);
       const kind=body?.context?.kind,bombReady=body?.context?.bombReady,month=body?.context?.month;
-      if(!['shake','bomb'].includes(kind)||typeof bombReady!=='boolean'||!Number.isInteger(month)||month<1||month>12)
+      const sake=kind==='sake-cup';
+      if(!sake&&(!['shake','bomb'].includes(kind)||typeof bombReady!=='boolean'||!Number.isInteger(month)||month<1||month>12))
         return fail('INVALID_SPECIAL_CONTEXT',400);
       if(kind==='bomb'&&!bombReady)return fail('INVALID_SPECIAL_CONTEXT',400);
-      const legalActions=legalSpecialActions({kind,bombReady});
+      const legalActions=sake?['picture','single']:legalSpecialActions({kind,bombReady});
       if(!legalActions.includes(body.recommendedAction)||!legalActions.includes(body.playedAction)
         ||body.recommendedAction===body.playedAction)return fail('INVALID_SPECIAL_ACTION',400);
       if(!Array.isArray(body.legalActions)||body.legalActions.length!==2||
@@ -266,10 +273,12 @@ export class TrainingLearningStore{
         visible[field]=cards;
       }
       const cardIds=body.context.cardIds;
-      if(!Array.isArray(cardIds)||cardIds.length<3||cardIds.length>4||
+      const sakeContext=sake?contextFromVisible(visible):null;
+      if(sake&&!sakeContext)return fail('INVALID_SAKE_CUP_CONTEXT',400);
+      if(!sake&&(!Array.isArray(cardIds)||cardIds.length<3||cardIds.length>4||
         new Set(cardIds).size!==cardIds.length||
         cardIds.some(id=>!validCardId(id)||!visible.hand.includes(id)||
-          Number(/^m(\d{1,2})-/.exec(id)?.[1])!==month))
+          Number(/^m(\d{1,2})-/.exec(id)?.[1])!==month)))
         return fail('INVALID_SPECIAL_CARDS',400);
       const key='special-feedback:'+body.gameId+':'+body.feedbackId;
       if(await this.ctx.storage.get(key))return json({ok:true,duplicate:true});
@@ -280,7 +289,7 @@ export class TrainingLearningStore{
       if(game.specialDecisions.length>=60)return fail('GAME_LIMIT',429);
       const chosenAction=body.choice==='mine'?body.playedAction:
         body.choice==='recommended'?body.recommendedAction:null;
-      const context={kind,bombReady,month};
+      const context=sake?sakeContext:{kind,bombReady,month};
       game.specialDecisions.push({feedbackId:body.feedbackId,choice:body.choice,
         recommendedAction:body.recommendedAction,playedAction:body.playedAction,
         context,chosenAction});
@@ -439,14 +448,17 @@ export class TrainingLearningStore{
         decisions:completedGame.decisions.filter(d=>d.chosenId)});
       const specialModel=new SpecialDecisionRanker(await this.ctx.storage.get('specialModel')||null);
       const specialTrained=specialModel.trainGame({id:body.gameId,complete:true,
-        decisions:(completedGame.specialDecisions||[]).filter(d=>d.chosenAction)});
+        decisions:(completedGame.specialDecisions||[]).filter(d=>d.chosenAction&&d.context?.kind!=='sake-cup')});
+      const sakeCupModel=new SakeCupDecisionRanker(await this.ctx.storage.get('sakeCupModel')||null);
+      const sakeTrained=sakeCupModel.trainGame({id:body.gameId,complete:true,
+        decisions:(completedGame.specialDecisions||[]).filter(d=>d.chosenAction&&d.context?.kind==='sake-cup')});
       const openingModel=new OpeningStrategyRanker(await this.ctx.storage.get('openingModel')||null);
       const openingTrained=openingModel.trainGame({id:body.gameId,complete:true,
         openings:completedGame.openingFeedback?[completedGame.openingFeedback]:[]});
       const goStopModel=new GoStopDecisionRanker(await this.ctx.storage.get('goStopModel')||null);
       const goStopTrained=goStopModel.trainGame({id:body.gameId,complete:true,
         decisions:(completedGame.goStopDecisions||[]).filter(d=>d.chosenAction)});
-      const trained=cardTrained+specialTrained+openingTrained+goStopTrained;
+      const trained=cardTrained+specialTrained+openingTrained+goStopTrained+sakeTrained;
       const prior=await this.ctx.storage.get('summary')||{feedbackCount:0,confirmedCount:0,trainingGames:0};
       // A disagreement is an actual differing played/recommended move. An "unsure"
       // judgment still counts as a disagreement, but never trains weights.
@@ -465,6 +477,7 @@ export class TrainingLearningStore{
       // must acknowledge activation before the completion UI can report success.
       const newWeights=model.examples>Number(prior.lastDevelopmentModelExamples||0)||
         specialModel.examples>Number(prior.lastDevelopmentSpecialModelExamples||0)||
+        sakeCupModel.examples>Number(prior.lastDevelopmentSakeCupModelExamples||0)||
         openingModel.examples>Number(prior.lastDevelopmentOpeningModelExamples||0)||
         goStopModel.examples>Number(prior.lastDevelopmentGoStopModelExamples||0);
       let promotionPending=false,developmentModelUpdated=false;
@@ -473,11 +486,12 @@ export class TrainingLearningStore{
         const existing=await this.ctx.storage.get('promotionCandidate');
         if(existing?.model?.examples!==model.examples||existing?.specialModel?.examples!==specialModel.examples||
           existing?.openingModel?.examples!==openingModel.examples||
-          existing?.goStopModel?.examples!==goStopModel.examples||existing?.reason!==summary.eligibilityReason){
+          existing?.goStopModel?.examples!==goStopModel.examples||(existing?.sakeCupModel?.examples||0)!==sakeCupModel.examples||existing?.reason!==summary.eligibilityReason){
           await this.ctx.storage.put('promotionCandidate',{
             reason:summary.eligibilityReason,createdAt:new Date().toISOString(),
             completedGames:summary.completedGames,model:{weights:[...model.weights],examples:model.examples},
             specialModel:{weights:[...specialModel.weights],examples:specialModel.examples},
+            sakeCupModel:{weights:[...sakeCupModel.weights],examples:sakeCupModel.examples},
             openingModel:{weights:openingModel.weights.map(row=>[...row]),examples:openingModel.examples},
             goStopModel:{weights:[...goStopModel.weights],examples:goStopModel.examples}
           });
@@ -487,6 +501,7 @@ export class TrainingLearningStore{
         // next Training game, and the update dialog is shown only after ack.
         await this.ctx.storage.put('activeCardModel',model.export());
         await this.ctx.storage.put('activeSpecialModel',specialModel.export());
+        await this.ctx.storage.put('activeSakeCupModel',sakeCupModel.export());
         await this.ctx.storage.put('activeOpeningModel',openingModel.export());
         await this.ctx.storage.put('activeGoStopModel',goStopModel.export());
         const nextVersion=Number(prior.developmentModelVersion||0)+1;
@@ -494,6 +509,7 @@ export class TrainingLearningStore{
         summary=Object.assign(acknowledged,{
           lastDevelopmentModelExamples:model.examples,
           lastDevelopmentSpecialModelExamples:specialModel.examples,
+          lastDevelopmentSakeCupModelExamples:sakeCupModel.examples,
           lastDevelopmentOpeningModelExamples:openingModel.examples,
           lastDevelopmentGoStopModelExamples:goStopModel.examples,
           pendingLiveUpdate:{reason:updateTrigger,modelExamples:model.examples,
@@ -525,13 +541,14 @@ export class TrainingLearningStore{
       }
       await this.ctx.storage.put('model',model.export());
       await this.ctx.storage.put('specialModel',specialModel.export());
+      await this.ctx.storage.put('sakeCupModel',sakeCupModel.export());
       await this.ctx.storage.put('openingModel',openingModel.export());
       await this.ctx.storage.put('goStopModel',goStopModel.export());
       await this.ctx.storage.put(gameKey,completedGame);
       await this.ctx.storage.put('summary',summary);
       return json({ok:true,trained,trainingGames:summary.trainingGames,
         completedGames:summary.completedGames,consecutiveAgreementGames:summary.consecutiveAgreementGames,
-        modelExamples:model.examples,specialModelExamples:specialModel.examples,
+        modelExamples:model.examples,specialModelExamples:specialModel.examples,sakeCupModelExamples:sakeCupModel.examples,
         openingModelExamples:openingModel.examples,goStopModelExamples:goStopModel.examples,
         promotionPending,publishedToLive:false,
         developmentModelUpdated,developmentModelVersion:developmentModelUpdated?summary.developmentModelVersion:null,

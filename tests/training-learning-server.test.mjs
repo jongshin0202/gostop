@@ -752,3 +752,25 @@ test('GO STOP after playing last hand card is retained in final review and train
   assert.equal(finished.goStopModelExamples,1);
  }finally{t.restore();}
 });
+
+test('Sake Cup feedback is owner-only, reviewable, and trains separately on Finish',async()=>{
+ const t=fixture();
+ const body={gameId:'sake-cup-game-1',feedbackId:'sake-feedback-1',choice:'mine',reviewRequired:true,
+  context:{kind:'sake-cup'},recommendedAction:'picture',playedAction:'single',legalActions:['picture','single'],
+  visible:{hand:[],floor:[],humanCaptured:['m9-1','m2-1','m4-1','m5-1','m6-1','m7-1','m1-3','m1-4','m2-3','m2-4','m3-3','m3-4','m4-3'],computerCaptured:[]}};
+ const post=(path,data)=>t.request('/api/training/'+path,{method:'POST',body:data});
+ t.setEmail('other@example.com');assert.equal((await post('special-feedback',body)).status,403);
+ t.setEmail('jwshin1@gmail.com');
+ assert.equal((await post('special-feedback',{...body,visible:{...body.visible,humanCaptured:[]}})).status,400);
+ assert.equal((await post('special-feedback',body)).status,200);
+ assert.equal(t.store.get('sakeCupModel'),undefined);
+ const review=await(await t.request('/api/training/review?gameId='+body.gameId)).json();
+ assert.equal(review.items[0].context.kind,'sake-cup');assert.equal(review.items[0].context.pictures,5);assert.equal(review.items[0].context.singles,7);
+ assert.equal((await post('complete',{gameId:body.gameId})).status,409);
+ const result=await(await post('finalize',{gameId:body.gameId,reviewVersion:review.reviewVersion,keptFeedbackIds:review.items.map(x=>x.id)})).json();
+ assert.equal(result.ok,true);assert.equal(result.sakeCupModelExamples,1);assert.equal(result.specialModelExamples,0);
+ assert.equal(t.store.get('sakeCupModel').examples,1);
+ assert.equal(t.store.get('specialModel').examples,0);
+ assert.equal((await post('finalize',{gameId:body.gameId,reviewVersion:review.reviewVersion,keptFeedbackIds:review.items.map(x=>x.id)})).status,200);
+ assert.equal(t.store.get('sakeCupModel').examples,1);
+});
