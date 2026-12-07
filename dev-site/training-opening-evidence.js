@@ -91,7 +91,7 @@ function godoriExpertCase(visible,deck){
   birdieFamiliesInHand:birdieFamiliesInHand.size,opponentBirdies:lost.length});
 }
 
-function nativeOpeningStrategies(visible,deck){
+function nativeOpeningOptions(visible,deck){
  const all=new Map((deck||[]).map(c=>[c.id,c]));
  const cards=field=>[...new Set(visible?.[field]||[])].map(id=>all.get(id)).filter(Boolean);
  const hand=cards('hand'),floor=cards('floor'),mine=cards('humanCaptured'),theirs=cards('computerCaptured');
@@ -122,7 +122,44 @@ function nativeOpeningStrategies(visible,deck){
  if(godoriExpertCase(visible,deck).viable)
   options.push({strategy:'godori',label:'5-BIRDIES',score:360+(godori.strong?120:0)+(godori.veryStrong?140:0)+godori.controlledCount*50+godori.immediateCount*35+godori.potentialCount*30});
  options.sort((a,b)=>b.score-a.score||a.label.localeCompare(b.label));
- return options.length?options.map(o=>o.strategy):['singles'];
+ return options.length?options:[{strategy:'singles',score:0,label:'Singles'}];
+}
+function nativeOpeningStrategies(visible,deck){
+ return nativeOpeningOptions(visible,deck).map(o=>o.strategy);
+}
+// A release-ready learned model may rank the SAME independently viable goals.
+// Keep native eligibility, preserve all viable goals, and bound adjustments
+// so a strong/veryStrong route cannot be traded for a speculative preference.
+function activeOpeningSnapshot(response){
+ const m=response?.activeOpeningModel,v=response?.developmentModelVersion;
+ if(response?.ok!==true||!Number.isSafeInteger(v)||v<1||m?.version!==v||
+  !Number.isSafeInteger(m.examples)||m.examples<20||
+  !Array.isArray(m.weights)||m.weights.length!==8||
+  m.weights.some(row=>!Array.isArray(row)||row.length!==12||
+   row.some(w=>typeof w!=='number'||!Number.isFinite(w)||Math.abs(w)>6)))return null;
+ return Object.freeze({version:v,examples:m.examples,
+  weights:Object.freeze(m.weights.map(row=>Object.freeze([...row])))});
+}
+function rankViableOpening(review,visible,deck,model){
+ if(!model||!Number.isSafeInteger(model.version)||model.version<1||
+  !activeOpeningSnapshot({ok:true,developmentModelVersion:model.version,activeOpeningModel:model})||
+  !Array.isArray(review?.suggested)||!Array.isArray(review.evidence)||
+  review.evidence.length!==12||review.evidence.some(x=>!Number.isFinite(x)||x<0||x>1))return review;
+ const options=nativeOpeningOptions(visible,deck);
+ const byName=new Map(options.map(x=>[x.strategy,x]));
+ const suggested=review.suggested;
+ // Fail closed if the visible native coach and independently evaluated goals
+ // disagree. Do not change the set of goals or add Shake/Bomb.
+ if(!suggested.length||new Set(suggested).size!==suggested.length||
+  suggested.some(x=>!byName.has(x)||x==='shake-bomb'))return review;
+ const rows=suggested.map((strategy,index)=>{
+  const base=byName.get(strategy).score;
+  const z=model.weights[STRATEGIES.indexOf(strategy)].reduce((sum,w,i)=>sum+w*review.evidence[i],0);
+  return {strategy,index,score:base+25*Math.tanh(z)};
+ });
+ rows.sort((a,b)=>b.score-a.score||a.index-b.index);
+ return {...review,suggested:rows.map(x=>x.strategy),
+  modelVersion:model.version,modelExamples:model.examples};
 }
 
 // Explain exactly WHERE an opening-set card is, without mistaking a
@@ -260,7 +297,7 @@ function withLearnedWeights(review,model){
  // deterministic prior rather than produce an empty or misleading hint.
  return {...review,suggested:learned.length?learned:review.suggested,modelExamples:model.examples};
 }
-const api=Object.freeze({evaluate,withLearnedWeights,nativeOpeningStrategies,godoriExpertCase,strategiesFromEnglishCoach,openingRouteLocations,openingLocationLines,hasTwoDirectlyReachableBirdies,STRATEGIES});
+const api=Object.freeze({evaluate,withLearnedWeights,activeOpeningSnapshot,rankViableOpening,nativeOpeningStrategies,godoriExpertCase,strategiesFromEnglishCoach,openingRouteLocations,openingLocationLines,hasTwoDirectlyReachableBirdies,STRATEGIES});
 root.GoStopDevOpeningEvidence=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

@@ -6,7 +6,7 @@ const cards=[
  {id:'m2-4',month:2,type:'pi',flags:[]},
  ...[4,5,6,7,8].map(month=>({id:'m'+month+'-4',month,type:'pi',flags:[]}))
 ];
-async function setup(page,{authorized=true,locale='en',scenario=null,liveAdvice=false}={}){
+async function setup(page,{authorized=true,locale='en',scenario=null,liveAdvice=false,inference=null}={}){
  await page.goto('/training-learning/test-fixture.html',{waitUntil:'domcontentloaded'});
  await page.setContent(`<!DOCTYPE html><html lang="${locale}"><body>
  <button id="trainingModeBtn">Training</button><button id="playSoloBtn">Solo</button><button id="quitYesBtn">Quit</button>
@@ -17,11 +17,11 @@ async function setup(page,{authorized=true,locale='en',scenario=null,liveAdvice=
  <section class="hand" id="playerHand"></section>
  <div id="playerCaptured"></div><div id="aiCaptured"></div>
  </main></body></html>`);
- await page.evaluate(({cards,authorized,scenario})=>{
+ await page.evaluate(({cards,authorized,scenario,inference})=>{
   window.GoStopEngine={masterDeck:cards};
   window.__sent=[];
   window.GoStopTrainingFeedbackDev={getStatus:()=>({gameId:'dev-opening-test-game',authorized})};
-  window.GoStopTrainingCloud={openingFeedback:async payload=>{
+  window.GoStopTrainingCloud={...(inference?{inference:async()=>inference}:{}),openingFeedback:async payload=>{
    window.__sent.push(payload);return {ok:true};
   }};
   const card=(id)=>'<button class="hand-card" data-card-id="'+id+'">'+id+'</button>';
@@ -29,7 +29,7 @@ async function setup(page,{authorized=true,locale='en',scenario=null,liveAdvice=
   document.getElementById('playerHand').innerHTML=deal.hand.map(card).join('');
   document.getElementById('floor').innerHTML=deal.floor.map(id=>'<div class="floor-card" data-card-id="'+id+'">'+id+'</div>').join('');
   if(deal.coachText)document.getElementById('trainingCoachText').textContent=deal.coachText;
- },{cards,authorized,scenario});
+ },{cards,authorized,scenario,inference});
  await page.addScriptTag({path:'dev-site/training-opening-evidence.js'});
  await page.addScriptTag({path:'dev-site/training-opening-review.js'});
  await page.addStyleTag({path:'dev-site/training-opening-review.css'});
@@ -361,4 +361,23 @@ test('confirmed Red Stripes override Bush and an unrelated single on consecutive
  await expect(page.locator('#trainingCoachText')).toContainText('Cherry Red Stripe');
  await page.locator('#quitYesBtn').click();
  expect(await page.evaluate(()=>GoStopDevOpeningReview.getRoundGoals())).toEqual([]);
+});
+
+for(const authorized of [true,false])test('activated opening ranking is identical for expert and inference-only account '+authorized,async({page})=>{
+ const weights=Array.from({length:8},()=>Array(12).fill(0));
+ weights[2][0]=4;weights[3][0]=-4;
+ await setup(page,{authorized,inference:{ok:true,developmentModelVersion:8,
+  activeOpeningModel:{version:8,examples:86,weights}},
+  scenario:{hand:['m1-2','m2-2','m6-2','m9-2'],floor:[],
+   coachText:'Best strategies: Blue Stripes, Red Stripes.'}});
+ await expect.poll(()=>page.evaluate(()=>GoStopDevOpeningReview.getStatus().modelVersion)).toBe(8);
+ await expect(page.locator('#trainingCoachText')).toContainText('Best strategies: Red Stripes, Blue Stripes.');
+ expect(await page.evaluate(()=>GoStopDevOpeningReview.getRoundGoals())).toEqual(['red-stripes','blue-stripes']);
+ if(authorized){
+  await page.locator('#devOpeningReview').getByRole('button',{name:'Yes, I agree'}).click();
+  expect(await page.evaluate(()=>window.__sent[0].suggested)).toEqual(['red-stripes','blue-stripes']);
+ }else{
+  await expect(page.locator('#devOpeningReview')).toHaveCount(0);
+  expect(await page.evaluate(()=>window.__sent)).toEqual([]);
+ }
 });

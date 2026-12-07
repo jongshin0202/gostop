@@ -57,15 +57,21 @@ const reasons={
  zh:['手牌/已收','桌面可收','对手已收','手牌','手握三张同月牌']
 };
 const languages=new Set(Object.keys(COPY)),language=()=>languages.has(document.documentElement.lang)?document.documentElement.lang:'en';
-let downloadedOpeningModel=null;
+let downloadedOpeningModel=null,modelRequest=0,modelPending=false,modelDeadline=0;
+let appliedModelVersion=null,appliedModelExamples=0;
 function refreshModel(){
- if(!cloud?.state||globalThis.GoStopTrainingFeedbackDev?.getStatus?.()?.authorized!==true)return;
- void cloud.state().then(result=>{
-  if(result?.activeOpeningModel&&Number.isInteger(result.activeOpeningModel.examples))
-   downloadedOpeningModel=result.activeOpeningModel;
- }).catch(()=>{});
+ const request=++modelRequest;
+ downloadedOpeningModel=null;modelPending=false;
+ if(!cloud?.inference)return;
+ modelPending=true;modelDeadline=Date.now()+1000;
+ Promise.resolve().then(()=>cloud.inference()).then(result=>{
+  if(request===modelRequest)downloadedOpeningModel=helper.activeOpeningSnapshot(result);
+ }).catch(()=>{}).finally(()=>{
+  if(request===modelRequest){modelPending=false;schedule();}
+ });
+ // A slow/offline inference request must not block the opening gate.
+ setTimeout(()=>{if(request===modelRequest){modelPending=false;schedule();}},1000);
 }
-refreshModel();
 function evidenceReason(strategy,info,lang){
  const label=reasons[lang]||reasons.en,r=info[strategy]||{};
  if(strategy==='shake-bomb')return label[4]+': '+(r.known>=3?'✓':'–');
@@ -114,14 +120,20 @@ function createPanel(layer){
   needsBirdieCorrection=!expertBirdies.viable&&
     (lang==='en'?!!displayedSuggestions?.includes('godori'):coachText.includes(names.godori)),
   needsBirdieAlignment=needsBirdieAddition||needsBirdieCorrection,
-  review={...baseReview,strategies:[...SELECTABLE_STRATEGIES],
+  baselineReview={...baseReview,strategies:[...SELECTABLE_STRATEGIES],
    suggested:(needsBirdieAlignment?nativeSuggestions:
     (displayedSuggestions||nativeSuggestions)).filter(x=>SELECTABLE_STRATEGIES.includes(x))};
- // Never apply shadow learner weights to an answer that the frozen game coach
- // has not actually made; confirmed labels must match the player's screen.
+ // Freeze the applied recommendation once per opening. Render it identically
+ // in the coach, expert review and downstream round-goal priority.
+ const review=helper.rankViableOpening(baselineReview,vis,deck,downloadedOpeningModel);
  if(!review.strategies.length)return;
- if(strategyLayer!==layer){strategyLayer=layer;roundGoals=review.suggested.slice();}
- const details=helper.openingLocationLines(vis,deck,review.suggested,lang);
+ if(strategyLayer!==layer){
+  strategyLayer=layer;roundGoals=review.suggested.slice();
+  appliedModelVersion=review.modelVersion||null;
+  appliedModelExamples=review.modelExamples||0;
+ }else if(account?.authorized!==true||gameId===reviewedGameId)return;
+
+ const details=helper.openingLocationLines(vis,deck,review.suggested,lang,{concise:true});
  const locationLines=helper.openingLocationLines(vis,deck,review.suggested,lang,{concise:true});
  // The original English coach aggregates Brights / Stripes from hand, captures
  // and reachable table cards. Replace that ambiguous sentence ONCE during
@@ -253,7 +265,10 @@ function scan(){
  if(!active)return;
  const layer=document.querySelector('.training-opening-dismiss-layer');
  if(!layer)strategyLayer=null;
- if(layer&&!panel&&!busy)createPanel(layer);
+ if(layer&&!panel&&!busy){
+  if(strategyLayer!==layer&&modelPending&&Date.now()<modelDeadline)return;
+  createPanel(layer);
+ }
  if(panel&&!layer){clear();}
 }
 function schedule(){
@@ -265,18 +280,18 @@ function schedule(){
  setTimeout(scan,32);
 }
 document.addEventListener('gostop-training-expert-authorized',()=>{
-  refreshModel();schedule();
+  schedule();
 });
 const observer=new MutationObserver(schedule);
 observer.observe(document.body,{childList:true,subtree:false});
 document.addEventListener('click',event=>{
- if(event.target?.closest?.('#trainingModeBtn')){active=true;reviewedGameId=null;roundGoals=[];strategyLayer=null;refreshModel();schedule();}
- else if(event.target?.closest?.('#playAgainBtn,#newGameYesBtn')){roundGoals=[];strategyLayer=null;}
- else if(event.target?.closest?.('#playSoloBtn,#quitYesBtn,#resultQuitBtn')){active=false;roundGoals=[];strategyLayer=null;clear();}
+ if(event.target?.closest?.('#trainingModeBtn')){active=true;reviewedGameId=null;roundGoals=[];strategyLayer=null;appliedModelVersion=null;appliedModelExamples=0;refreshModel();schedule();}
+ else if(active&&event.target?.closest?.('#playAgainBtn,#newGameYesBtn')){roundGoals=[];strategyLayer=null;appliedModelVersion=null;appliedModelExamples=0;refreshModel();schedule();}
+ else if(event.target?.closest?.('#playSoloBtn,#quitYesBtn,#resultQuitBtn')){active=false;roundGoals=[];strategyLayer=null;modelRequest++;modelPending=false;downloadedOpeningModel=null;appliedModelVersion=null;appliedModelExamples=0;clear();}
 },{capture:true});
 Object.defineProperty(globalThis,'GoStopDevOpeningReview',{configurable:true,value:Object.freeze({
  getRoundGoals:()=>roundGoals.slice(),
  getStatus:()=>({active,visible:!!panel,gameId:staged?.gameId||null,
-  suggested:staged?.review?.suggested||[],modelExamples:staged?.review?.modelExamples||0})
+  suggested:roundGoals.slice(),modelVersion:appliedModelVersion,modelExamples:appliedModelExamples})
 })});
 })();
