@@ -113,7 +113,7 @@ for(const basename of [
 }
 
 if(!html.includes('</body>'))throw new Error('Missing development HTML body close for learning center launcher');
-html=html.replace('</body>','  <script src="learn-center-launcher.js?v=20261129-1"></script>\n</body>');
+html=html.replace('</body>','  <script src="learn-center-launcher.js?v=20261206-masterclass-1"></script>\n</body>');
 await writeFile(htmlPath,html);
 
 // Preserve the production leaderboard UI exactly. Dev data stays isolated.
