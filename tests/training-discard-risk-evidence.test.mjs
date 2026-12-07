@@ -132,3 +132,49 @@ test('equivalent Star Singles are both valid; unlike types and unknown families 
  assert.deepEqual(logic.equivalentFloorTargets('m10-2','m10-3',{...v,hand:['m10-2']},deck),[]);
  assert.deepEqual(logic.equivalentFloorTargets('m10-3','m10-1',{hand:['m10-3','m10-4'],floor:['m10-1','m10-2']},deck),[]);
 });
+
+test('all risky discards: explain unavoidable minimum risk rather than contradicting the recommendation',()=>{
+ const visible={hand:['m6-3','m9-3'],floor:['m8-1','m5-2'],humanCaptured:[],
+ computerCaptured:['m1-3','m1-4','m2-3','m2-4','m3-3','m3-4','m4-3','m4-4','m5-3']};
+ const rank=logic.safestDiscard(visible,deck,engine.scorePlayer,'m6-3');
+ assert.equal(rank.choice.maximumGain,2);
+ assert.ok(rank.alternatives.every(r=>r.maximumGain>=rank.choice.maximumGain));
+ const names=id=>id==='m6-3'?'Rose Single':'Daisy Single';
+ const copy=logic.safestDiscardExplanation(visible,deck,engine.scorePlayer,'en',names,rank);
+ assert.match(copy,/^Discard (Rose|Daisy) Single\./);
+ assert.match(copy,/Every available discard risks giving the computer points/);
+ assert.match(copy,/limits the possible gain from a matching capture to 2 points/);
+ assert.doesNotMatch(copy,new RegExp('Discarding '+names(rank.choice.cardId)+' could give'));
+ assert.match(copy,/Discarding Daisy Single could give the computer 3 points/);
+ for(const locale of ['en','ko','es','fr','de','ja','zh'])assert.ok(logic.safestDiscardExplanation(visible,deck,engine.scorePlayer,locale,names,rank));
+});
+test('a safe discard must beat a risky native recommendation and explain the rejected card, not the chosen one',()=>{
+ const visible={hand:['m6-3','m9-3'],floor:['m8-1','m5-2'],humanCaptured:['m9-1','m9-2','m9-4'],
+ computerCaptured:['m1-3','m1-4','m2-3','m2-4','m3-3','m3-4','m4-3','m4-4','m5-3']};
+ const rank=logic.safestDiscard(visible,deck,engine.scorePlayer,'m6-3');
+ assert.equal(rank.choice.cardId,'m9-3');assert.equal(rank.choice.maximumGain,0);
+ const names=id=>id==='m6-3'?'Rose Single':'Daisy Single';
+ const copy=logic.safestDiscardExplanation(visible,deck,engine.scorePlayer,'en',names,rank);
+ assert.match(copy,/^Discard Daisy Single\./);
+ assert.match(copy,/Discarding Rose Single could give the computer/);
+ assert.doesNotMatch(copy,/Discarding Daisy Single could give/);
+});
+test('a sole risky discard explains that there is no alternative',()=>{
+ const visible={hand:['m6-3'],floor:['m8-1'],humanCaptured:[],
+ computerCaptured:['m1-3','m1-4','m2-3','m2-4','m3-3','m3-4','m4-3','m4-4','m5-3']};
+ const copy=logic.safestDiscardExplanation(visible,deck,engine.scorePlayer,'en',()=> 'Rose Single');
+ assert.match(copy,/This is your only discard; if the computer can match it/);
+ assert.doesNotMatch(copy,/Discarding Rose Single could give/);
+});
+
+test('equal positive discard risks never warn against the recommended card',()=>{
+ const visible={hand:['m6-3','m10-3'],floor:['m8-1','m5-2'],humanCaptured:[],
+ computerCaptured:['m1-3','m1-4','m2-3','m2-4','m3-3','m3-4','m4-3','m4-4','m5-3']};
+ const rank=logic.safestDiscard(visible,deck,engine.scorePlayer,'m6-3');
+ assert.equal(rank.choice.maximumGain,2);assert.equal(rank.alternatives[0].maximumGain,2);
+ const names=id=>id==='m6-3'?'Rose Single':'Star Single';
+ const copy=logic.safestDiscardExplanation(visible,deck,engine.scorePlayer,'en',names,rank);
+ assert.match(copy,/Every available discard risks giving the computer points/);
+ assert.doesNotMatch(copy,/Discarding Rose Single could give/);
+ assert.match(copy,/limits the possible gain from a matching capture to 2 points/);
+});

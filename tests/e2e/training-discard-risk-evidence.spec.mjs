@@ -58,3 +58,25 @@ test('outside Training Mode the protected game advice is not rewritten',async({p
  await page.waitForTimeout(100);
  await expect(page.locator('#trainingCoachText')).toHaveText('Original non-Training advice.');
 });
+
+test('all risky choices explain minimum risk and retain matching highlighted card',async({page})=>{
+ await setup(page,{actualRisk:true});
+ await page.evaluate(()=>{
+  const hand=document.getElementById('playerHand');
+  hand.innerHTML='<button class="hand-card matchable" data-card-id="m6-3" title="Rose Single">Rose Single</button><button class="hand-card" data-card-id="m9-3" title="Daisy Single">Daisy Single</button>';
+  document.getElementById('floor').innerHTML='<div class="floor-card" data-card-id="m8-1">Hill Bright</div><div class="floor-card" data-card-id="m5-2">Iris Plain Stripe</div>';
+  document.getElementById('aiCaptured').innerHTML=['m1-3','m1-4','m2-3','m2-4','m3-3','m3-4','m4-3','m4-4','m5-3'].map(id=>'<img class="captured-mini" data-card-id="'+id+'">').join('');
+  document.getElementById('playSoloBtn').click();
+  document.getElementById('trainingModeBtn').click();
+  document.getElementById('trainingCoachText').textContent='Discard Rose Single.';
+  document.getElementById('trainingCoachPanel').hidden=false;
+ });
+ await expect.poll(()=>page.evaluate(()=>GoStopTrainingRecommendationDev.getStatus().riskOverride)).toBe(true);
+ const coach=page.locator('#trainingCoachText');
+ await expect(coach).toContainText('Every available discard risks giving the computer points');
+ const status=await page.evaluate(()=>GoStopTrainingRecommendationDev.getStatus());
+ const name=status.hand==='m6-3'?'Rose Single':'Daisy Single';
+ await expect(coach).toContainText('Discard '+name+'.');
+ await expect(coach).not.toContainText('Discarding '+name+' could give');
+ await expect(page.locator('#playerHand .hand-card.matchable')).toHaveAttribute('data-card-id',status.hand);
+});
