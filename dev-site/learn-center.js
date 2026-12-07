@@ -56,7 +56,7 @@ if($('scoringSets'))$('scoringSets').innerHTML=[
  example('Red Stripes',examples.red,'Pine, Plum and Cherry: the full red trio earns three bonus points.',scoreIds(examples.red).total+' pts'),
  example('Blue Stripes',examples.blue,'Rose, Daisy and Star: the full blue trio earns three bonus points.',scoreIds(examples.blue).total+' pts'),
  example('Plain Stripes',examples.plain,'Vine, Iris and Bush: the full plain trio earns three bonus points.',scoreIds(examples.plain).total+' pts'),
- example('Ten Single units',examples.tenSingles.slice(1),'Seven ordinary Singles are not required if you collect doubles. This exact set contains six ordinary Singles and two 2× Singles.',scoreIds(examples.tenSingles.slice(1)).total+' pt'),
+ example('Ten Single units',examples.tenSingles.slice(1),'This exact set contains six ordinary Singles and two 2× Singles, reaching ten Single units with only eight physical cards.',scoreIds(examples.tenSingles.slice(1)).total+' pt'),
  example('Two double Singles and the Sake Cup',['m11-3','m12-4','m9-1'],'Berry and Willow 2× Singles always count as two units each. Daisy Sake Cup is either one Picture or two Single units.'),
  example('Willow Stripe and five total Stripes',['m1-2','m2-2','m3-2','m6-2','m12-3'],'The general five-Stripe point adds to the three-point red set bonus.',scoreIds(['m1-2','m2-2','m3-2','m6-2','m12-3']).total+' pts')
 ].join('');
