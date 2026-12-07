@@ -686,6 +686,19 @@ function discardRiskSentence(name,risk,locale){
   threshold?copy.other(points)+' ('+threshold+')':copy.other(points);
  return DISCARD_CONSEQUENCE[locale](name,reason);
 }
+// Explain the selected card's risk ONLY in the context of the comparison.
+// Never tell a player to discard a card and then warn against that same card
+// as if a safer choice existed. These statements concern a single matching
+// capture, not a guarantee about the opponent's whole turn or hidden hand.
+const DISCARD_RATIONALE=Object.freeze({
+ en:{unavoidable:(points,only)=>only?'This is your only discard; if the computer can match it, it could gain '+points+'.':'Every available discard risks giving the computer points; this choice limits the possible gain from a matching capture to '+points+'.',safe:only=>only?'This is your only discard.':'This has the lowest immediate scoring risk of your available discards.',blocked:'The other cards in this family are accounted for, so the computer cannot match this discard.'},
+ ko:{unavoidable:(p,o)=>o?'낼 수 있는 유일한 패입니다. 상대가 같은 월 패로 먹으면 '+p+'을 얻을 수 있습니다.':'어느 패를 내도 상대가 점수를 얻을 수 있습니다. 이 패를 먹혔을 때의 최대 점수 증가가 '+p+'으로 가장 낮습니다.',safe:o=>o?'낼 수 있는 유일한 패입니다.':'낼 수 있는 패 중 상대에게 즉시 점수를 줄 위험이 가장 낮습니다.',blocked:'같은 월의 나머지 패가 모두 확인되어 상대가 이 패를 먹을 수 없습니다.'},
+ es:{unavoidable:(p,o)=>o?'Es tu único descarte; si el rival puede capturarlo, podría ganar '+p+'.':'Todos los descartes presentan riesgo; esta opción limita la posible ganancia de una captura a '+p+'.',safe:o=>o?'Es tu único descarte.':'Es el descarte con menor riesgo inmediato de puntuación.',blocked:'Las demás cartas de esta familia están localizadas; el rival no puede emparejar este descarte.'},
+ fr:{unavoidable:(p,o)=>o?'C’est votre seule défausse ; si l’adversaire peut la prendre, il pourrait gagner '+p+'.':'Chaque défausse risque de donner des points ; ce choix limite le gain possible d’une prise à '+p+'.',safe:o=>o?'C’est votre seule défausse.':'Cette défausse présente le plus faible risque immédiat de points.',blocked:'Les autres cartes de cette famille sont connues ; l’adversaire ne peut pas apparier cette défausse.'},
+ de:{unavoidable:(p,o)=>o?'Dies ist deine einzige Abwurfkarte; kann der Gegner sie fangen, könnte er '+p+' erhalten.':'Jeder Abwurf birgt ein Punkterisiko; diese Wahl begrenzt den möglichen Gewinn eines Fangs auf '+p+'.',safe:o=>o?'Dies ist deine einzige Abwurfkarte.':'Dieser Abwurf hat das geringste unmittelbare Punkterisiko.',blocked:'Alle anderen Karten dieser Familie sind bekannt; der Gegner kann diesen Abwurf nicht fangen.'},
+ ja:{unavoidable:(p,o)=>o?'出せる唯一の札です。相手が同じ月の札で取れば'+p+'を得る可能性があります。':'どの札を捨てても相手に得点を与える可能性があります。この札なら同月の札で取られた場合の増加は最大'+p+'です。',safe:o=>o?'出せる唯一の札です。':'捨てられる札の中で相手の即時得点の危険が最も低い選択です。',blocked:'同月の残りの札はすべて確認済みなので、相手はこの札を取れません。'},
+ zh:{unavoidable:(p,o)=>o?'这是唯一可弃的牌；若对手能配对收走，可能获得'+p+'。':'所有可弃牌都可能让对手得分；此选择将一次配对收牌的可能得分增量限制为'+p+'。',safe:o=>o?'这是唯一可弃的牌。':'这是可弃牌中即时得分风险最低的选择。',blocked:'同组其他牌均已确认，对手无法配对收走这张牌。'}
+});
 function safestDiscardExplanation(visible={},deck=[],scorePlayer=null,
  locale='en',label=id=>id,ranked=safestDiscard(visible,deck,scorePlayer)){
  if(!ranked?.choice)return null;
@@ -700,8 +713,12 @@ function safestDiscardExplanation(visible={},deck=[],scorePlayer=null,
    const alternative=label(r.cardId);
    return discardRiskSentence(alternative,r,lang)+' '+KEEP_CARD_COPY[lang](alternative);
   });
- const reason=secured||(!alternatives.length&&best.maximumGain?
-  discardRiskSentence(name,best,lang):'');
+ const only=ranked.alternatives.length===0,copy=DISCARD_RATIONALE[lang];
+ // Positive risk on the best ranked card means no zero-risk alternative
+ // exists. Explain the tradeoff even when a worse alternative also exists.
+ const reason=secured||(best.maximumGain>0
+  ?copy.unavoidable(DANGER_COPY[lang].other(best.maximumGain),only)
+  :(!best.reachable?copy.blocked:(!alternatives.length?copy.safe(only):'')));
  return [action,reason,...alternatives].filter(Boolean).join(' ');
 }
 
