@@ -1,6 +1,6 @@
 /* Offline release rehearsal ONLY. Builds an inference-only preview from
  * DEVELOPMENT dist, using the DEVELOPMENT backend. Never deploys anything. */
-import {readFile,writeFile,mkdir,cp,rm,realpath,access} from 'node:fs/promises';
+import {readFile,writeFile,mkdir,cp,rm,realpath,access,readdir} from 'node:fs/promises';
 import {resolve,dirname,join,relative,isAbsolute} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {verifyStagedRelease} from '../training-learning/release-candidate-runtime.mjs';
@@ -30,7 +30,7 @@ export async function buildInferencePreview(snapshot,manifest,output,{dist=join(
   throw Error('UNVERIFIED_DEVELOPMENT_BUILD');
  await mkdir(out,{mode:0o700});
  try{
-  await cp(dist,out,{recursive:true,force:false,errorOnExist:true,dereference:true});
+  for(const name of await readdir(dist))await cp(join(dist,name),join(out,name),{recursive:true,force:false,errorOnExist:true,dereference:true});
   const rewritten=html.replace(/\s*<script src="(?:training-learning-feedback|dev-training-model-progress)\.js\?[^"]*"><\/script>/g,'');
   if(rewritten.includes('training-learning-feedback.js')||rewritten.includes('dev-training-model-progress.js'))
    throw Error('FEEDBACK_SCRIPT_REMOVAL_FAILED');
