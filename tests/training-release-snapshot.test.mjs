@@ -53,3 +53,20 @@ test('malformed or tampered active weights fail closed',async()=>{
  assert.equal(validateReleasePayload(valid),true);
  assert.equal(validateReleasePayload({...valid,models:{...valid.models,card:{examples:4,weights:[0]}}}),false);
 });
+
+test('Sake Cup model expands snapshot only once examples exist, without corrupting legacy v1',()=>{
+ const active={...zero,sakeCup:{examples:0,weights:weights()}};
+ const base=prepareReleaseSnapshot(summary,active,active).payload;
+ assert.equal(base.schema,'gostop-training-weights/v1');assert.equal(base.models.sakeCup,undefined);
+ const pending=prepareReleaseSnapshot(summary,active,{...active,sakeCup:{examples:1,weights:weights()}}).payload;
+ assert.equal(pending.schema,'gostop-training-weights/v2');assert.equal(pending.pendingUnactivatedWeights,true);
+ assert.equal(pending.readyForValidation,false);assert.equal(pending.models.sakeCup.examples,0);
+ assert.equal(validateReleasePayload(pending),true);
+ const updated={...active,sakeCup:{examples:1,weights:weights()}};
+ const ready=prepareReleaseSnapshot(summary,updated,updated).payload;
+ assert.equal(ready.schema,'gostop-training-weights/v2');assert.equal(ready.readyForValidation,true);
+ assert.equal(ready.models.sakeCup.examples,1);assert.equal(validateReleasePayload(ready),true);
+ assert.deepEqual(ready.models.card,base.models.card);
+ assert.deepEqual(ready.models.special,base.models.special);
+ assert.equal(validateReleasePayload({...ready,schema:'gostop-training-weights/v1'}),false);
+});

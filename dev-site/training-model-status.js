@@ -20,7 +20,7 @@ $('check').addEventListener('click',async()=>{
   show('Last activation',state.lastDevelopmentModelUpdateAt||'None');
   const result=await api.releaseSnapshot();
   release=result.snapshot;
-  for(const key of ['card','special','opening','goStop'])
+  for(const key of Object.keys(release.models))
    show(key+' trained examples',release.models[key].examples);
   show('Snapshot SHA-256',release.sha256);
   const pending=release.pendingUnactivatedWeights;

@@ -52,13 +52,13 @@ zh:['复盘出牌','你的出牌与推荐不同。哪一种策略更好？','推
 };
 // Labels are separate from strategy recommendations and never affect gameplay.
 const SPECIAL_ACTION_LABELS={
- en:{shake:'Shake',keepForBomb:'Keep for Bomb',bomb:'Bomb',playOne:'Play One',go:'GO',stop:'STOP'},
- ko:{shake:'흔들기',keepForBomb:'폭탄 기회 유지',bomb:'폭탄',playOne:'한 장 내기',go:'고',stop:'스톱'},
- es:{shake:'Sacudir',keepForBomb:'Guardar para bomba',bomb:'Bomba',playOne:'Jugar una carta',go:'Ir',stop:'Parar'},
- fr:{shake:'Secouer',keepForBomb:'Garder pour une bombe',bomb:'Bombe',playOne:'Jouer une carte',go:'GO',stop:'STOP'},
- de:{shake:'Schütteln',keepForBomb:'Für Bombe behalten',bomb:'Bombe',playOne:'Eine Karte spielen',go:'GO',stop:'STOP'},
- ja:{shake:'振り',keepForBomb:'爆弾用に残す',bomb:'爆弾',playOne:'1枚出す',go:'ゴー',stop:'ストップ'},
- zh:{shake:'摇牌',keepForBomb:'保留炸弹机会',bomb:'炸弹',playOne:'出一张',go:'继续',stop:'停止'}
+ en:{picture:'Picture',single:'2 Singles',shake:'Shake',keepForBomb:'Keep for Bomb',bomb:'Bomb',playOne:'Play One',go:'GO',stop:'STOP'},
+ ko:{picture:'열끗',single:'쌍피',shake:'흔들기',keepForBomb:'폭탄 기회 유지',bomb:'폭탄',playOne:'한 장 내기',go:'고',stop:'스톱'},
+ es:{picture:'Figura',single:'2 simples',shake:'Sacudir',keepForBomb:'Guardar para bomba',bomb:'Bomba',playOne:'Jugar una carta',go:'Ir',stop:'Parar'},
+ fr:{picture:'Image',single:'2 simples',shake:'Secouer',keepForBomb:'Garder pour une bombe',bomb:'Bombe',playOne:'Jouer une carte',go:'GO',stop:'STOP'},
+ de:{picture:'Bild',single:'2 Einzelkarten',shake:'Schütteln',keepForBomb:'Für Bombe behalten',bomb:'Bombe',playOne:'Eine Karte spielen',go:'GO',stop:'STOP'},
+ ja:{picture:'タネ',single:'カス2枚',shake:'振り',keepForBomb:'爆弾用に残す',bomb:'爆弾',playOne:'1枚出す',go:'ゴー',stop:'ストップ'},
+ zh:{picture:'图牌',single:'2张散牌',shake:'摇牌',keepForBomb:'保留炸弹机会',bomb:'炸弹',playOne:'出一张',go:'继续',stop:'停止'}
 };
 const specialActionLabel=(action,context)=>{
  const label=(SPECIAL_ACTION_LABELS[document.documentElement.lang]||SPECIAL_ACTION_LABELS.en)[action]||action;
@@ -490,6 +490,8 @@ async function verifyFinalizationReadback(finishedGameId,result){
   if(result.goStopModelExamples>0&&
    state.activeGoStopModel?.examples!==result.goStopModelExamples)
    throw new Error('ACTIVE_GO_STOP_WEIGHTS_NOT_CONFIRMED');
+  if(result.sakeCupModelExamples>0&&state.activeSakeCupModel?.examples!==result.sakeCupModelExamples)
+   throw new Error('ACTIVE_SAKE_CUP_WEIGHTS_NOT_CONFIRMED');
   if(result.specialModelExamples>0&&
    state.lastDevelopmentSpecialModelExamples!==result.specialModelExamples)
    throw new Error('ACTIVE_SPECIAL_WEIGHTS_NOT_CONFIRMED');
@@ -550,7 +552,7 @@ function renderReview(){
   row.dataset.reviewId=item.id;
   const summary=document.createElement('div');
   const headingText=document.createElement('strong');
-  headingText.textContent='#'+(index+1)+' · '+(item.kind==='opening'?'Opening':item.kind==='go-stop'?'GO / STOP':item.kind==='special'?'Shake / Bomb':'Move');
+  headingText.textContent='#'+(index+1)+' · '+(item.kind==='opening'?'Opening':item.kind==='go-stop'?'GO / STOP':item.kind==='special'?(item.context?.kind==='sake-cup'?({en:'Sake Cup',ko:'국진',es:'Copa de sake',fr:'Coupe de saké',de:'Sake-Becher',ja:'菊の盃',zh:'酒杯'}[document.documentElement.lang]||'Sake Cup'):'Shake / Bomb'):'Move');
   summary.append(headingText);
   for(const line of reviewDetail(item)){
    const x=document.createElement('small');x.textContent=line;summary.append(x);
@@ -863,6 +865,25 @@ function onTarget(event){
 }
 // Read the frozen game's existing recommendation button classes. Never
 // intercept a Shake/Bomb click or invent a strategic recommendation ourselves.
+function onSakeCupDecision(event){
+ if(!active||!verifiedAccount()||!enabled()||modal.open)return;
+ const selected=event.target?.closest?.('#gukjinPictureBtn,#gukjinSingleBtn');
+ const dialog=selected?.closest?.('#gukjinDialog');
+ if(!selected||!dialog?.open||$('gukjinTrainingReason')?.hidden)return;
+ const choices=[dialog.querySelector('#gukjinPictureBtn'),dialog.querySelector('#gukjinSingleBtn')];
+ const recommended=choices.filter(x=>x?.classList.contains('training-choice-recommended'));
+ if(recommended.length!==1||recommended[0]===selected)return;
+ const uniq=ids=>[...new Set(ids.filter(id=>/^m(?:[1-9]|1[0-2])-[1-4]$/.test(id)))];
+ const visible={hand:uniq([...document.querySelectorAll('#playerHand .hand-card[data-card-id]')].map(el=>el.dataset.cardId)),
+  floor:uniq(onTable()),humanCaptured:uniq(captured('#playerCaptured')),computerCaptured:uniq(captured('#aiCaptured'))};
+ if(!visible.humanCaptured.includes('m9-1'))return;
+ const action=button=>button===choices[0]?'picture':'single';
+ const observed={kind:'special',context:{kind:'sake-cup'},legalActions:['picture','single'],
+  recommended:{action:action(recommended[0])},played:{action:action(selected)},visible};
+ hadDisagreement=true;
+ queue.push(observed);
+ setTimeout(showNext,0);
+}
 function onSpecialDecision(event){
  if(!active||!verifiedAccount()||!enabled()||modal.open)return;
  const selected=event.target?.closest?.('#shakeBtn,#keepSecretBtn,#bombBtn,#playOneBtn');
@@ -949,6 +970,7 @@ document.addEventListener('click',event=>{
  if(t?.closest?.('#playerHand'))onHand(event);
  if(t?.closest?.('#floor'))onTarget(event);
  if(t?.closest?.('#shakeDialog,#bombDialog'))onSpecialDecision(event);
+ if(t?.closest?.('#gukjinDialog'))onSakeCupDecision(event);
  if(t?.closest?.('#decisionDialog'))onGoStopDecision(event);
 },{capture:true});
 // The game's mobile flick/tap adapter dispatches this custom action instead of

@@ -784,3 +784,34 @@ test('unknown server progress never fabricates game countdown',async({page})=>{
  await expect(review.locator('#trainingCountdownUnavailable')).toContainText('countdown is unavailable');
  await expect(review.locator('#trainingModelProgressPanel')).not.toContainText('10-game path:');
 });
+
+async function showSakeCup(page,recommended='picture'){
+ await page.evaluate(recommended=>{
+  const mine=document.createElement('div');mine.id='playerCaptured';
+  mine.innerHTML='<span class="captured-mini" data-card-id="m9-1"></span>';
+  document.body.append(mine);
+  const d=document.createElement('dialog');d.id='gukjinDialog';
+  d.innerHTML='<p id="gukjinTrainingReason">Recommendation</p><button id="gukjinPictureBtn">Picture</button><button id="gukjinSingleBtn">Single</button>';
+  document.body.append(d);
+  d.querySelector(recommended==='picture'?'#gukjinPictureBtn':'#gukjinSingleBtn').classList.add('training-choice-recommended');
+  window.__sakeClicks=0;
+  d.querySelectorAll('button').forEach(button=>button.addEventListener('click',()=>{window.__sakeClicks++;d.close();}));
+  d.showModal();
+ },recommended);
+}
+for(const recommendation of ['picture','single'])test('Sake Cup disagreement '+recommendation+' is saved and reviewed without replay',async({page})=>{
+ const server=await setup(page);await showSakeCup(page,recommendation);
+ await page.locator(recommendation==='picture'?'#gukjinSingleBtn':'#gukjinPictureBtn').click();
+ const modal=page.locator('#trainingFeedbackDialog');await expect(modal).toBeVisible();
+ await expect(modal).toContainText('Picture');await expect(modal).toContainText('2 Singles');
+ await modal.getByRole('button',{name:'My move was better'}).click();await expect(modal).toBeHidden();
+ expect(server.items).toHaveLength(1);expect(server.items[0].context.kind).toBe('sake-cup');
+ expect(await page.evaluate(()=>window.__sakeClicks)).toBe(1);
+ const review=await showFinalReview(page);await expect(review).toContainText('Sake Cup');
+ await review.getByRole('button',{name:'Finish'}).click();await expect(review).toBeHidden();
+});
+for(const authorized of [true,false])test('Sake Cup agreement or non-owner generates no feedback '+authorized,async({page})=>{
+ const server=await setup(page,authorized?'expert@example.test':'other@example.com');
+ await showSakeCup(page,'picture');await page.locator(authorized?'#gukjinPictureBtn':'#gukjinSingleBtn').click();
+ await expect(page.locator('#trainingFeedbackDialog')).toBeHidden();expect(server.items).toHaveLength(0);
+});

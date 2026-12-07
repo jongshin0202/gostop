@@ -26,7 +26,7 @@ export async function verifyStagedRelease(snapshot,manifest){
  if(!fields(manifest.modelExamples,Object.keys(payload.models))||
   Object.entries(payload.models).some(([key,m])=>manifest.modelExamples[key]!==m.examples))
   throw Error('MODEL_COUNTS_MISMATCH');
- const enabled=Object.fromEntries(Object.entries(RELEASE_FAMILY_MINIMUMS)
+ const enabled=Object.fromEntries(Object.entries({...RELEASE_FAMILY_MINIMUMS,...(payload.models.sakeCup?{sakeCup:10}:{})})
   .map(([key,minimum])=>[key,payload.models[key].examples>=minimum]));
  const models=Object.fromEntries(Object.entries(payload.models).map(([key,m])=>
   [key,Object.freeze({examples:m.examples,weights:Object.freeze(

@@ -219,3 +219,33 @@ test('opponent already captured a required birdie blocks the set even if two oth
  assert.equal(helper.hasTwoDirectlyReachableBirdies(v,realDeck),false);
  assert.ok(!helper.nativeOpeningStrategies(v,realDeck).includes('godori'));
 });
+
+test('activated opening model ranks viable equivalent stripe routes without adding/removing goals',()=>{
+ const v=realVisible(['m1-2','m2-2','m6-2','m9-2']);
+ const suggested=helper.nativeOpeningStrategies(v,realDeck);
+ assert.deepEqual(suggested,['blue-stripes','red-stripes']);
+ const review={...helper.evaluate(v,realDeck),suggested};
+ const weights=Array.from({length:8},()=>Array(12).fill(0));
+ weights[2][0]=4;weights[3][0]=-4;weights[1][0]=6;weights[7][0]=6;
+ const response={ok:true,developmentModelVersion:8,activeOpeningModel:{version:8,examples:86,weights}};
+ const model=helper.activeOpeningSnapshot(response);
+ assert.equal(model.version,8);
+ const ranked=helper.rankViableOpening(review,v,realDeck,model);
+ assert.deepEqual(ranked.suggested,['red-stripes','blue-stripes']);
+ assert.equal(ranked.modelExamples,86);
+ assert.equal(ranked.modelVersion,8);
+ assert.equal(helper.activeOpeningSnapshot({...response,developmentModelVersion:9}),null);
+ assert.equal(helper.activeOpeningSnapshot({...response,activeOpeningModel:{...response.activeOpeningModel,examples:19}}),null);
+ assert.deepEqual(helper.rankViableOpening(review,v,realDeck,null),review);
+ const blocked={...v,computerCaptured:['m3-2']};
+ const checked={...helper.evaluate(blocked,realDeck),suggested:helper.nativeOpeningStrategies(blocked,realDeck)};
+ assert.deepEqual(helper.rankViableOpening(checked,blocked,realDeck,model).suggested,['blue-stripes']);
+});
+test('opening weights cannot demote a decisively stronger stripe route',()=>{
+ const v=realVisible(['m1-2','m2-2','m6-2','m9-2'],['m3-2','m1-3','m2-3']);
+ const suggested=helper.nativeOpeningStrategies(v,realDeck);
+ assert.equal(suggested[0],'red-stripes');
+ const weights=Array.from({length:8},()=>Array(12).fill(0));weights[2][0]=-6;weights[3][0]=6;
+ const review={...helper.evaluate(v,realDeck),suggested};
+ assert.equal(helper.rankViableOpening(review,v,realDeck,{version:8,examples:86,weights}).suggested[0],'red-stripes');
+});
