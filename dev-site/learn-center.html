@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#102c23">
 <meta name="description" content="Learn every original GoStop card, matching and captures, scoring sets, special moves, GO/STOP and advanced winning strategies.">
-<title>How to Play GoStop Live! — Cards, Scoring & Winning Strategy</title>
-<link rel="stylesheet" href="./learn-center.css?v=20261206-masterclass-1">
+<title>GoStop Live! Player Learning Center</title>
+<link rel="stylesheet" href="./learn-center.css?v=20261206-player-tabs-1">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
@@ -14,7 +14,7 @@
  <div class="header-inner">
   <a class="wordmark" href="#top" aria-label="GoStop Live learning center"><span class="mark">GoStop <em>Live!</em></span><span class="mark-suffix">LEARN</span></a>
   <nav class="top-links" aria-label="Learning center navigation">
-   <a href="#basics">Basics</a><a href="#cards">All cards</a><a href="#scores">Scoring</a><a href="#strategy">Strategy</a>
+   <a href="#basics">How to Play</a><a href="#controls">How to Use</a><a href="#modes">Modes &amp; Friends</a>
   </nav>
   <button class="back-game" id="backToGame" type="button"><span aria-hidden="true">↩</span> Back to Game</button>
  </div>
@@ -24,7 +24,7 @@
   <div class="hero-copy">
    <div class="eyebrow"><span class="eyebrow-dot"></span> THE OFFICIAL PLAYER LEARNING CENTER</div>
    <h1 id="heroTitle">Learn the cards.<br><span>Master the game.</span></h1>
-   <p class="hero-description">Learn how to match and capture, recognize every card, build high-scoring combinations and decide when to GO or STOP. Then practice in Training Mode.</p>
+   <p class="hero-description">Master all 48 cards and winning strategies. Learn the controls on your computer or phone, continue a supported match on either device, and discover every way to play with friends or compete.</p>
    <div class="hero-actions">
     <a class="primary-cta" href="#basics">Start learning <span aria-hidden="true">↓</span></a>
     <a class="secondary-cta" href="#cards">Explore all 48 cards <span aria-hidden="true">↗</span></a>
@@ -44,16 +44,22 @@
  </section>
  <section class="guide-section section-shell" id="guide" aria-labelledby="guideTitle">
   <div class="section-heading">
-   <div><span class="kicker">THE ILLUSTRATED PLAYER GUIDE</span><h2 id="guideTitle">From your first hand to a winning strategy</h2><p>Learn in order or jump to a topic. Every face illustration uses the same canonical card artwork as the game.</p></div>
+   <div><span class="kicker">THE ILLUSTRATED PLAYER GUIDE</span><h2 id="guideTitle">Your Player Learning Center</h2><p>Three guides, one game. Choose a tab or search all topics. Every card face uses the same original artwork as GoStop Live!.</p></div>
   </div>
+  <div id="learningTabs" class="learning-tabs" role="tablist" aria-label="Player Learning Center">
+<button id="learnTabPlay" type="button" role="tab" aria-selected="true" aria-controls="learnPanelPlay" tabindex="0" data-learn-tab="play"><b>How to Play</b><small>Rules, cards &amp; scoring</small><span class="tab-matches" hidden></span></button>
+<button id="learnTabUse" type="button" role="tab" aria-selected="false" aria-controls="learnPanelUse" tabindex="-1" data-learn-tab="use"><b>How to Use</b><small>Controls &amp; devices</small><span class="tab-matches" hidden></span></button>
+<button id="learnTabModes" type="button" role="tab" aria-selected="false" aria-controls="learnPanelModes" tabindex="-1" data-learn-tab="modes"><b>Game Modes &amp; Friends</b><small>Practice, compete &amp; connect</small><span class="tab-matches" hidden></span></button>
+</div>
   <div class="guide-toolbar">
-   <div class="search-wrap"><span aria-hidden="true">⌕</span><label for="guideSearch" class="sr-only">Search help topics</label><input id="guideSearch" type="search" placeholder="Search: GO / STOP, Bomb, flick, friend link…" autocomplete="off"><button id="clearSearch" type="button" aria-label="Clear search" hidden>×</button></div>
+   <div class="search-wrap"><span aria-hidden="true">⌕</span><label for="guideSearch" class="sr-only">Search help topics</label><input id="guideSearch" type="search" placeholder="Search all tabs: scoring, flick, friend request…" autocomplete="off"><button id="clearSearch" type="button" aria-label="Clear search" hidden>×</button></div>
    <span class="search-count" id="searchCount" role="status">Browse all topics</span>
   </div>
   <nav class="topic-nav" aria-label="Guide sections">
-   <a href="#basics">Basics</a><a href="#cards">All 48 cards</a><a href="#rules">Turns</a><a href="#scores">Scoring</a><a href="#specials">Special Events</a><a href="#strategy">Winning strategy</a><a href="#masterclass">High scores</a><a href="#go-stop">GO/STOP</a><a href="#controls">Controls</a><a href="#modes">Game Modes</a><a href="#cross-device">Cross-Device</a><a href="#faq">FAQs</a>
+   <a href="#basics">Basics</a><a href="#cards">All 48 cards</a><a href="#rules">Turns</a><a href="#scores">Scoring</a><a href="#specials">Special Events</a><a href="#strategy">Winning strategy</a><a href="#masterclass">High scores</a><a href="#go-stop">GO/STOP</a><a href="#controls">Controls</a><a href="#game-screen">Game screen</a><a href="#cross-device">Cross-Device</a><a href="#account">Account</a><a href="#faq">FAQs</a><a href="#modes">Game Modes</a><a href="#training">Training</a><a href="#friendly">Invite a friend</a><a href="#competition">Matchmaking</a><a href="#friends">Friends system</a><a href="#rankings">Coins &amp; ranks</a>
   </nav>
-  <section class="guide-block searchable" id="basics" data-search="what is gostop korean hwatu 48 cards 12 families game objective match cards">
+  <div role="tabpanel" id="learnPanelPlay" aria-labelledby="learnTabPlay" data-learn-panel="play" tabindex="0">
+<section class="guide-block searchable" id="basics" data-search="what is gostop korean hwatu 48 cards 12 families game objective match cards">
    <div class="block-head"><div><span class="block-number">01</span><h3>What is GoStop?</h3></div></div>
    <p class="block-lead">GoStop is a traditional Korean game played with <strong>48 Hwatu cards</strong> in 12 flower families. Each family contains four cards. Match cards by family to capture them and build scoring combinations.</p>
    <div class="three-steps">
@@ -63,7 +69,7 @@
    </div>
    <p class="tip-line"><b>Two-player deal:</b> Start with 10 cards in your hand, 10 in your opponent's hand, 8 on the table and 20 in the draw pile. A card's flower family determines what it can match; its scoring category determines what it contributes after capture.</p>
   </section>
-  <section class="guide-block searchable" id="cards" data-search="all cards encyclopedia 48 twelve families bright picture godori bird stripe red blue plain single sake cup double pi rain">
+<section class="guide-block searchable" id="cards" data-search="all cards encyclopedia 48 twelve families bright picture godori bird stripe red blue plain single sake cup double pi rain">
    <div class="block-head"><div><span class="block-number">02</span><h3>The complete card encyclopedia</h3></div></div>
    <p class="block-lead">All 48 physical cards, grouped by their 12 families. Four cards of each family exist. Look at the flower and background first; then learn the scoring symbol or subject. Select a filter to find any scoring category.</p>
    <div class="deck-summary" id="deckSummary" aria-label="Card totals by type"></div>
@@ -74,17 +80,17 @@
    <div id="familyGallery" class="family-gallery" aria-label="All twelve GoStop card families"></div>
    <p class="soft-copy">Sake Cup is counted among the nine Pictures in the printed deck, but can instead be worth two Singles when captured. The Willow Stripe counts toward the general Stripe total, not a colored trio.</p>
   </section>
-  <section class="guide-block searchable" id="rules" data-search="how to play match capture family played card draw pile floor two table match target four cards deck seven points turn">
-   <div class="block-head"><div><span class="block-number">05</span><h3>How to play a turn</h3></div></div>
-   <div class="rules-flow"><div class="rules-phase"><span>YOUR HAND</span><div class="rule-card-wrap" id="turnHand"></div><b>Play one card</b></div><div class="rules-arrow">→</div><div class="rules-phase"><span>TABLE</span><div class="rule-card-wrap" id="turnTable"></div><b>Match by family</b></div><div class="rules-arrow">→</div><div class="rules-phase"><span>DRAW PILE</span><div class="rule-card-back">GO<br>STOP</div><b>Flip the next card</b></div></div>
+<section class="guide-block searchable" id="rules" data-search="how to play match capture family played card draw pile floor two table match target four cards deck seven points turn">
+   <div class="block-head"><div><span class="block-number">03</span><h3>How to play a turn</h3></div></div>
+   <div class="rules-flow"><div class="rules-phase"><span>YOUR HAND</span><div class="rule-card-wrap" id="turnHand"></div><b>Play one card</b></div><div class="rules-arrow">→</div><div class="rules-phase"><span>TABLE</span><div class="rule-card-wrap" id="turnTable"></div><b>Match by family</b></div><div class="rules-arrow">→</div><div class="rules-phase"><span>DRAW PILE</span><div class="draw-pile-symbol" aria-label="Draw pile">↓<small>DRAW PILE</small></div><b>Flip the next card</b></div></div>
    <div class="two-column">
     <article><h4>If a card matches</h4><p>You capture the matching family cards. If there are two legal table targets, select which one to take. The drawn card is resolved using the same family-matching rule.</p></article>
     <article><h4>If nothing matches</h4><p>The played card remains on the table unless the draw forms a special event. Draw one card, capture its matching family if possible, otherwise leave it on the table. A three-card stack is captured together by the fourth card. The game handles special outcomes before the turn finishes.</p></article>
    </div>
    <div class="tip-line"><b>Remember:</b> Cards match by flower/month family, not by whether the card is a Bright, Picture, Stripe, or Single.</div>
   </section>
-  <section class="guide-block searchable" id="scores" data-search="score scoring points bright rain picture birdies stripe red blue plain single double pi go stop 7 points total">
-   <div class="block-head"><div><span class="block-number">06</span><h3>Scoring: build combinations, not just captures</h3></div></div>
+<section class="guide-block searchable" id="scores" data-search="score scoring points bright rain picture birdies stripe red blue plain single double pi go stop 7 points total">
+   <div class="block-head"><div><span class="block-number">04</span><h3>Scoring: build combinations, not just captures</h3></div></div>
    <p class="block-lead">Points from the four scoring categories add together. The ordinary winning threshold is 7 points. Each category has its own count and bonus rules. These are the actual rules of GoStop Live!.</p><div class="score-grid">
     <article><div class="score-icon bright-mark">光</div><h4>Brights</h4><div id="scoreBright" class="score-cards"></div><p>0–2: <b>0 pts</b><br>3 with Rain Bright: <b>2 pts</b><br>3 without Rain: <b>3 pts</b><br>4: <b>4 pts</b> · All 5: <b>15 pts</b></p></article>
     <article><div class="score-icon picture-mark">鳥</div><h4>Pictures</h4><div id="scorePicture" class="score-cards"></div><p>5 Pictures: <b>1 pt</b>, +1 per additional Picture. Three special bird pictures (5-BIRDIES): <b>+5 pts</b>.</p></article>
@@ -94,8 +100,8 @@
    <div id="scoringSets" class="scoring-sets"></div>
    <div class="tip-line"><b>Sake Cup strategy:</b> Compare the immediate Picture points with two Single units and future captures. With five Pictures and seven Single units, taking the Cup as Picture adds one point now, whereas taking it as Singles gives nine units and puts you one unit short of a Single point. A choice that delays points may be worthwhile when the next Single capture is secure or when you can build a Pi-bak settlement. Neither is universally better.</div>
   </section>
-  <section class="guide-block searchable" id="specials" data-search="special events shake bomb blank cards poop first poop three poops triple poop auto win seven points kiss jjok flush ttadak sweep conquer godori birdies">
-   <div class="block-head"><div><span class="block-number">07</span><h3>Special events and combinations</h3></div></div>
+<section class="guide-block searchable" id="specials" data-search="special events shake bomb blank cards poop first poop three poops triple poop auto win seven points kiss jjok flush ttadak sweep conquer godori birdies">
+   <div class="block-head"><div><span class="block-number">05</span><h3>Special events and combinations</h3></div></div>
    <div class="special-grid">
     <article><div class="special-symbol">✦</div><h4>Shake</h4><p>Reveal three matching hand cards when offered. A declared Shake in January–October multiplies your winning settlement by 2; November or December multiplies by 4. Revealing the triple gives your opponent information. A declared Shake is not a Bomb.</p></article>
     <article><div class="special-symbol">✹</div><h4>Bomb</h4><p>Use three cards from one family against the fourth on the table. Capture all four cards, take one available opponent Single card, draw normally and receive two blank-turn credits. Later, play a blank instead of a hand card to draw.</p></article>
@@ -111,8 +117,8 @@
    <div id="specialExamples" class="scoring-sets"></div>
    <div class="tip-line"><b>No Winner (Nagari):</b> If the hand ends without a winner, the next hand carries ×2, then ×4, then ×8 after consecutive draws (the carry is capped at ×8). Special transfers take an ordinary Single first if available, then an eligible double Single.</div>
   </section>
-  <section class="guide-block searchable" id="strategy" data-search="advanced winning strategy card counting locked secured vulnerable capture priority discard defense opponent red blue plain bird bright">
-   <div class="block-head"><div><span class="block-number">08</span><h3>Think like an expert</h3></div></div>
+<section class="guide-block searchable" id="strategy" data-search="advanced winning strategy card counting locked secured vulnerable capture priority discard defense opponent red blue plain bird bright">
+   <div class="block-head"><div><span class="block-number">06</span><h3>Think like an expert</h3></div></div>
    <p class="block-lead">The best move is not simply the most valuable card on the table. Ask what it scores, whether you can safely capture it later, what your opponent can take, and whether it supports your opening strategy.</p>
    <div id="strategyExamples" class="scoring-sets"></div>
    <div class="two-column">
@@ -124,8 +130,8 @@
     <article><h4>6. Treat GO as a risk decision</h4><p>If you have a secure scoring capture next turn, examine the opponent's next-turn maximum. Without a secure scoring capture, look two opponent turns ahead. Choose STOP when they can win before you score again. Hidden draws, transfer effects and special events can change the outcome.</p></article>
    </div>
   </section>
-  <section class="guide-block searchable" id="masterclass" data-search="high score masterclass scoring calculator settlement example multiplier pi-bak gwang-bak meong-bak go-bak nagari shake seven pictures 15 points">
-   <div class="block-head"><div><span class="block-number">09</span><h3>High-score masterclass</h3></div></div>
+<section class="guide-block searchable" id="masterclass" data-search="high score masterclass scoring calculator settlement example multiplier pi-bak gwang-bak meong-bak go-bak nagari shake seven pictures 15 points">
+   <div class="block-head"><div><span class="block-number">07</span><h3>High-score masterclass</h3></div></div>
    <p class="block-lead">Winning points and the final settlement are different. Combine base scoring routes, GO bonuses and applicable settlement multipliers. The following worked examples are calculated using the actual game engine.</p>
    <div class="multiplier-grid">
     <article><h4>Meong-bak ×2</h4><p>Win with at least seven Pictures.</p></article>
@@ -143,16 +149,18 @@
     <div id="labCards" class="lab-cards"></div>
    </div>
   </section>
-  <section class="guide-block searchable" id="go-stop" data-search="go stop seven points 7 continue risk double multiplier first go second go third go win loss settlement">
+<section class="guide-block searchable" id="go-stop" data-search="go stop seven points 7 continue risk double multiplier first go second go third go win loss settlement">
    <div class="block-head"><div><span class="block-number">08</span><h3>GO or STOP?</h3></div></div>
    <p class="block-lead">At 7 or more points, when your score exceeds the score at your last GO, decide whether to end the hand or try for more. Special immediate wins are exceptions. If you have no cards left when eligible, the game can resolve the win automatically.</p>
    <div class="go-stop-grid"><article class="stop-card"><span class="decision-word">STOP</span><h4>Bank your win</h4><p>Finish the hand now with your current points and applicable settlement rules.</p></article><article class="go-card"><span class="decision-word">GO</span><h4>Keep playing</h4><p>Continue for a bigger reward, but take the risk that your opponent scores or finishes first.</p></article></div>
    <div class="two-column"><article><h4>First and second GO</h4><p>Your first GO adds one point; your second GO means two added points in total, subject to the settlement rules.</p></article><article><h4>Third GO onward</h4><p>If you eventually win, third GO doubles the base total instead of adding GO points; fourth GO makes it ×4, fifth ×8, and so on. Other settlement multipliers apply separately.</p></article></div>
    <div class="tip-line"><b>Example:</b> You have 8 points and a secured capture that adds 1 point next turn. If the opponent cannot reach 7 before then, GO is attractive. If you have no scoring capture and the opponent can reach 7 within two turns, STOP protects the win. A third GO can double the reward, but does not make a risky move safe.</div>
   </section>
-  <section class="guide-block searchable" id="controls" data-search="computer pc mac desktop mouse click hover keyboard enter double click phone mobile android ios tap touch flick swipe hold select cancel target table capture score inspect fullscreen">
-   <div class="block-head"><div><span class="block-number">02</span><h3>Using the game</h3></div></div>
-   <p class="block-lead">GoStop Live! uses the same card rules on desktop and mobile, with input designed for each device.</p>
+</div>
+<div role="tabpanel" id="learnPanelUse" aria-labelledby="learnTabUse" data-learn-panel="use" tabindex="0" hidden>
+<section class="guide-block searchable" id="controls" data-search="computer pc mac desktop mouse click hover keyboard enter double click phone mobile android ios tap touch flick swipe hold select cancel target table capture score inspect fullscreen">
+   <div class="block-head"><div><span class="block-number">01</span><h3>Play on PC, Mac, phone or tablet</h3></div></div>
+   <p class="block-lead">Open GoStop Live! in a web browser on your PC or Mac, or on your phone or tablet. The same rules apply on each screen. The cards you can play are in your hand at the bottom; the game flips the next card from the draw pile after your play.</p>
    <div class="device-toggle" role="group" aria-label="Control guide device">
     <button id="desktopGuideTab" aria-pressed="true" class="selected" type="button">▣ PC / Mac</button>
     <button id="mobileGuideTab" aria-pressed="false" type="button">▯ Phone / Tablet</button>
@@ -161,7 +169,7 @@
     <div class="control-visual desktop-control"><div class="control-screen"><span class="control-top">GO STOP <b>LIVE!</b></span><div class="control-table" id="desktopControlCards"></div><div class="cursor-demo">↖</div><div class="control-hand">YOUR HAND · CLICK TO SELECT</div></div></div>
     <ol class="control-steps">
      <li><b>Inspect a card.</b> Hover over your hand; the card lifts for easier viewing.</li>
-     <li><b>Select and play.</b> Click a card, then click the selected card again to submit when required. A single eligible table match resolves automatically.</li>
+     <li><b>Select and play.</b> Click a card in your hand to select it, then click the selected card again to send it onto the table when required. A single eligible table match resolves automatically.</li>
      <li><b>Pick a target.</b> If two matching table cards are offered, click the one you want to capture.</li>
      <li><b>Play faster.</b> Use an upward mouse flick where supported. Enter can submit in supported keyboard play contexts.</li>
      <li><b>Inspect scoring.</b> Click the score or captured-card area for details. Use Quit Game to leave deliberately.</li>
@@ -170,39 +178,31 @@
    <div id="mobileControls" class="controls-layout" hidden>
     <div class="control-visual mobile-control"><div class="phone-frame"><div class="phone-camera"></div><div class="phone-table" id="mobileControlCards"></div><div class="finger-demo">☝</div><div class="phone-foot">TAP · FLICK UP · BROWSE</div></div></div>
     <ol class="control-steps">
-     <li><b>Tap to select.</b> Tap a hand card once to lift it, then tap again to submit it.</li>
+     <li><b>Tap to select.</b> Tap a hand card once to lift and select it; tap that same selected card a second time to send it onto the table.</li>
      <li><b>Flick upward.</b> Press and move your finger sharply upward to play immediately.</li>
-     <li><b>Browse without playing.</b> Slide horizontally across hand cards; avoid an upward flick.</li>
+     <li><b>Browse without playing.</b> Slide your finger left or right across your hand to browse without playing. To submit instead, flick a card upward or tap the selected card twice.</li>
      <li><b>Select a matching target.</b> If prompted, tap the desired matching table card. Tap outside the hand to cancel a preselection.</li>
      <li><b>Return from another app.</b> Re-enter fullscreen when prompted. Backgrounding should not act as an intentional Quit Game.</li>
     </ol>
    </div>
    <div class="tip-line"><b>Helpful controls:</b> Tap or click a player to view profile information. Open your score to inspect point calculations. Captured cards are grouped by type.</div>
+<div class="gesture-grid" aria-label="Illustrated card controls"><article><h4>1. Browse</h4><div id="gestureBrowse" class="gesture-art"></div><p><b>← slide left or right →</b> Inspect the hand without committing a move.</p></article><article><h4>2. Click or tap twice</h4><div id="gestureSelect" class="gesture-art"></div><p><b>Select → submit.</b> Choose one card, then submit that card.</p></article><article><h4>3. Flick upward</h4><div id="gestureFlick" class="gesture-art"></div><p><b>↑ toward the table.</b> Use an upward gesture to play a hand card.</p></article></div>
   </section>
-  <section class="guide-block searchable" id="modes" data-search="training friendly free solo play with friend competitive ranked online auto match browse search player friends invitation coins leaderboard notifications account login">
-   <div class="block-head"><div><span class="block-number">03</span><h3>Choose how you play</h3></div></div>
-   <div class="mode-grid">
-    <article><span class="pill pill-free">FRIENDLY</span><h4>Training Mode</h4><p>Play against the computer with coaching, suggested cards and explanations. Practice decisions without affecting ranked Coins.</p><small>Best first game</small></article>
-    <article><span class="pill pill-free">FRIENDLY</span><h4>Solo Play</h4><p>Play casually against the computer, without ranked Coins or leaderboard impact.</p><small>No account competition</small></article>
-    <article><span class="pill pill-free">FRIENDLY</span><h4>Play With Friend</h4><p>Create a room and share the invitation link. Your friend follows the link to join the same match.</p><small>Share a guest invitation link</small></article>
-    <article><span class="pill pill-rank">COMPETITIVE</span><h4>Solo</h4><p>Play against the computer with ranked Coins and progress tied to your signed-in account.</p><small>Account required</small></article>
-    <article><span class="pill pill-rank">COMPETITIVE</span><h4>Online</h4><p>Challenge other players using Auto Match, Browse Top 10, Search Player, or your Friends list.</p><small>Requests, rankings and virtual Coins</small></article>
-   </div>
-   <div class="tip-line"><b>Coin distinction:</b> Competitive games use virtual in-game Coins and leaderboard records. Friendly games do not change competitive rankings.</div>
-  </section>
-  <section class="guide-block searchable" id="cross-device" data-search="continue pc to phone mobile to computer desktop switch devices same account synchronize resume competitive solo seat friend reconnection invitation link background session">
-   <div class="block-head"><div><span class="block-number">04</span><h3>Continue across devices</h3></div></div>
+<section class="guide-block searchable" id="game-screen" data-search="table layout player opponent hand draw deck captured score turn screen profile"><div class="block-head"><div><span class="block-number">02</span><h3>Read the game screen</h3></div></div><p class="block-lead">This simplified table diagram uses the original game cards. It is a guide, not an active match.</p><div class="table-explainer"><div class="table-zone"><b>Opponent</b><div id="screenOpponent"></div><span>Nickname, score and captured cards</span></div><div class="table-zone"><b>Table and draw pile</b><div id="screenFloor"></div><span>Match a family, then the game draws the next card</span></div><div class="table-zone"><b>Your hand</b><div id="screenHand"></div><span>Click, tap twice or flick to play</span></div><div class="table-zone"><b>Your captured cards and score</b><div id="screenCaptured"></div><span>Review the four scoring categories</span></div></div><div class="two-column"><article><h4>Inspect your progress</h4><p>Tap or click the score and captured-card area to inspect the point breakdown. Select a player profile where offered.</p></article><article><h4>Stay in the current match</h4><p>Wait for a move to resolve, select a target when requested, and respond to GO/STOP or special decisions. Quit Game is an intentional exit, not a device-switching control.</p></article></div></section>
+<section class="guide-block searchable" id="cross-device" data-search="continue pc to phone mobile to computer desktop switch devices same account synchronize resume competitive solo seat friend reconnection invitation link background session">
+   <div class="block-head"><div><span class="block-number">03</span><h3>Continue across devices</h3></div></div>
    <p class="block-lead">Use the right continuation path for the mode you're playing. Switching devices does not mean starting a second unrelated match.</p>
    <div class="handoff-graphic"><div class="handoff-device"><b>▣ PC / MAC</b><span>Same match</span></div><div class="handoff-arrow"><span>→</span><small>SYNC / RECONNECT</small><span>←</span></div><div class="handoff-device"><b>▯ PHONE</b><span>Continue play</span></div></div>
    <div class="handoff-steps">
-    <article><div class="step-digit">A</div><h4>Competitive Solo · same account</h4><p>Sign into the same account on the second device. Use the existing active session/Continue Game path when offered. Each action must be accepted by the game authority, and the other device should reflect the result.</p></article>
+    <article><div class="step-digit">A</div><h4>Competitive Solo · same account</h4><p>Start a Competitive Solo match using your signed-in account. Open GoStop Live! on the other device, log in to the same account, and choose Yes when the Continue Active Game? dialog appears. Continue the existing match, not a new one.</p></article>
     <article><div class="step-digit">B</div><h4>Friendly Play With Friend · same seat</h4><p>Return with the original invitation and the same browser's saved guest credential, where available. A backgrounded phone can reconnect rather than ending the match. Don't open a second unrelated room.</p></article>
     <article><div class="step-digit">C</div><h4>Competitive Online · reconnect</h4><p>Return to your signed-in account and use the game's existing resume flow while the match is recoverable. Competitive timing and abandonment rules still apply.</p></article>
    </div>
-   <div class="truth-note">Actual continuity depends on account/session state, the mode, and the browser's saved credentials. Use the current session controls; avoid deliberately creating a second match.</div>
+   <h4>PC → phone → PC, step by step</h4><ol class="instruction-flow"><li><b>Start on PC.</b> Open the web game, log in and choose Competitive Gaming → Solo Play.</li><li><b>Open on mobile.</b> Open the same game site in your phone browser. Log in with the same account.</li><li><b>Choose Yes.</b> At “Continue Active Game?” choose Yes. Do not use No or Quit Game merely to change screens.</li><li><b>Continue on your phone.</b> Wait for the existing hand, score and captured cards. Play the next card; accepted moves update the shared match.</li><li><b>Return to PC.</b> Use the already-open game or the active-game continuation prompt. Resume from the current turn. Reverse the process if you start on mobile.</li></ol><div class="truth-note"><b>Mode limits:</b> Competitive Solo supports same-account continuation. Competitive Online has its own recovery and timing rules; Friendly guests reconnect using the original invitation and saved seat credential. Do not assume local Solo or Training hands transfer between browsers.</div>
   </section>
-  <section class="guide-block searchable" id="faq" data-search="questions troubleshooting room link fullscreen refresh background browser notifications account lost score help support pause quit friend">
-   <div class="block-head"><div><span class="block-number">09</span><h3>Common questions</h3></div></div>
+<section class="guide-block searchable" id="account" data-search="account create id registration email verify password sign in login settings language notifications logout daily coins"><div class="block-head"><div><span class="block-number">04</span><h3>Account, settings and notifications</h3></div></div><div class="two-column"><article><h4>Create an account</h4><ol><li>Choose Create ID on the main menu.</li><li>Enter your email, nickname and password; confirm the password.</li><li>Follow the verification email, then log in using the same account on your devices.</li></ol><p>Check spam or use the offered resend option if needed.</p></article><article><h4>Log in and personalize</h4><p>Choose Login, enter your email and password, and check your nickname, Wallet Coins and rank. Settings lets you adjust supported preferences. Enable browser notifications if desired; the browser controls permission. Use the language and fullscreen controls offered by the game.</p></article></div></section>
+<section class="guide-block searchable" id="faq" data-search="questions troubleshooting room link fullscreen refresh background browser notifications account lost score help support pause quit friend">
+   <div class="block-head"><div><span class="block-number">05</span><h3>Common questions</h3></div></div>
    <div class="faq-list">
     <details><summary>Can a friend join without a competitive account?</summary><p>Friendly Play With Friend uses a shareable guest invitation. Follow the invite link and the on-screen join instructions. Competitive access may require sign-in.</p></details>
     <details><summary>Why did the game ask me to enter full screen?</summary><p>On mobile, full screen gives cards more room and helps touch gestures. Follow the on-screen prompt. If a particular browser blocks full screen, continue with the supported fallback.</p></details>
@@ -212,7 +212,26 @@
     <details><summary>How do I practice without affecting my ranking?</summary><p>Choose Friendly Gaming → Training Mode or Solo Play. Training adds move recommendations and explanations.</p></details>
    </div>
   </section>
-  <section class="practice-callout" id="practice"><div><span class="kicker">03 / PRACTICE WHAT YOU LEARNED</span><h2>Ready for your first hand?</h2><p>Training Mode walks through your decisions with suggested cards and explanations. Start there, then play with friends when you're comfortable.</p></div><button type="button" id="practiceBtn">Start Training Mode <span aria-hidden="true">↗</span></button></section>
+</div>
+<div role="tabpanel" id="learnPanelModes" aria-labelledby="learnTabModes" data-learn-panel="modes" tabindex="0" hidden>
+<section class="guide-block searchable" id="modes" data-search="training friendly free solo play with friend competitive ranked online auto match browse search player friends invitation coins leaderboard notifications account login">
+   <div class="block-head"><div><span class="block-number">01</span><h3>Choose how you play</h3></div></div>
+   <div class="mode-grid">
+    <article><span class="pill pill-free">FRIENDLY</span><h4>Training Mode</h4><p>Play against the computer with coaching, suggested cards and explanations. Practice decisions without affecting ranked Coins.</p><small>Best first game</small></article>
+    <article><span class="pill pill-free">FRIENDLY</span><h4>Solo Play</h4><p>Play casually against the computer, without ranked Coins or leaderboard impact.</p><small>No account competition</small></article>
+    <article><span class="pill pill-free">FRIENDLY</span><h4>Play With Friend</h4><p>Create a room and share the invitation link. Your friend follows the link to join the same match.</p><small>Share a guest invitation link</small></article>
+    <article><span class="pill pill-rank">COMPETITIVE</span><h4>Solo</h4><p>Play against the computer with ranked Coins and progress tied to your signed-in account.</p><small>Account required</small></article>
+    <article><span class="pill pill-rank">COMPETITIVE</span><h4>Online</h4><p>Challenge other players using Auto Match, Browse Top 10, Search Player, or your Friends list.</p><small>Requests, rankings and virtual Coins</small></article>
+   </div>
+   <div class="tip-line"><b>Coin distinction:</b> Competitive games use virtual in-game Coins and leaderboard records. Friendly games do not change competitive rankings.</div>
+  </section>
+<section class="guide-block searchable" id="training" data-search="training mode ai coach opening strategy recommendations highlight card why special moves sake cup go stop practice solo free"><div class="block-head"><div><span class="block-number">02</span><h3>Training Mode · learn with the AI coach</h3></div></div><p class="block-lead">Open Friendly Gaming → Training Mode. Practice against the computer without changing competitive rankings or Wallet Coins. Learn why a move is recommended rather than copying it blindly.</p><div class="gesture-grid"><article><h4>Opening strategy</h4><div id="coachOpening" class="gesture-art"></div><p>Read the suggested scoring routes, such as Red Stripes. Check which key cards are in your hand and which are reachable on the table.</p></article><article><h4>Recommended move</h4><div id="coachMove" class="gesture-art"></div><p>Look for recommended hand-card and target highlights. Read why a capture or discard is preferred. You are free to choose another move.</p></article><article><h4>Special decisions</h4><div id="coachSpecial" class="gesture-art"></div><p>Read the guidance for Shake, Bomb, blank turns, and choosing Picture or two Singles for the Sake Cup when offered.</p></article></div><div class="two-column"><article><h4>GO or STOP</h4><p>Compare your next scoring opportunity, opponent threats and possible settlement. Read the coach's recommendation when offered.</p></article><article><h4>Learn from each hand</h4><p>After the hand, inspect the final score. Revisit the <a class='inline-guide-link' href='#scores'>scoring guide</a> and <a class='inline-guide-link' href='#strategy'>winning strategies</a>, then practice again.</p></article></div></section>
+<section class="guide-block searchable" id="friendly" data-search="friendly free play with friend invite share link create room copy link guest join casual"><div class="block-head"><div><span class="block-number">03</span><h3>Invite a friend for a Friendly game</h3></div></div><p class="block-lead">Play privately with someone you know. Friendly games do not affect competitive Coins or ranks.</p><div class="instruction-cards"><article><h4>1. Create</h4><p>Open Friendly Gaming → Play With Friend. Select Create Room / Share Link.</p></article><article><h4>2. Share</h4><p>Choose Share Invite or Copy Link. Send the link through your preferred messaging app.</p></article><article><h4>3. Join</h4><p>Your friend opens the invitation on their computer or phone and follows the join instructions. A guest can join without a Competitive account.</p></article></div><p class="tip-line">Use the original link and browser credential to reconnect when available. A private invitation link is different from the signed-in Friends list. For ranked play with a friend, use the Friends system's Play action.</p></section>
+<section class="guide-block searchable" id="competition" data-search="competitive gaming ranked solo online matchmaking auto match browse top 10 ten closest similar skill search player nickname accept someone else challenge requests available"><div class="block-head"><div><span class="block-number">04</span><h3>Competitive Gaming · Solo and Online</h3></div></div><div class="two-column"><article><h4>Competitive Solo Play</h4><p>Log in, open Competitive Gaming → Solo Play. Play against the computer for competitive Coin settlement and rankings. Continue an active Solo match using the same account on another supported device.</p></article><article><h4>Competitive Online Play</h4><p>Log in, open Competitive Gaming → Online Play, and choose a matchmaking method. Wait for the match or challenge to be accepted.</p></article></div><div class="instruction-cards"><article><h4>Auto Match</h4><p>Ask the lobby for the closest skill match among available players. Review the matched opponent; Accept to play, or choose Someone Else when offered.</p></article><article><h4>Browse Top 10</h4><p>Browse the ten closest available players by skill match, not the top ten global ranks. Inspect profiles and choose an available opponent.</p></article><article><h4>Search Player</h4><p>Search by nickname and send a challenge when Play is offered. You can also challenge a player from your Friends list.</p></article></div><p class="tip-line">While waiting, follow the challenge status or use Cancel Auto Match or the offered cancellation action. After acceptance, allow the existing game to connect. Follow competitive pause, quit and reconnection rules.</p></section>
+<section class="guide-block searchable" id="friends" data-search="friend system friends requests incoming outgoing accept decline cancel add friend unfriend history recommended search player id nickname availability online away offline challenge play"><div class="block-head"><div><span class="block-number">05</span><h3>Make friends and play together</h3></div></div><p class="block-lead">Sign in and select Friends from the main menu. The five views below use the actual game labels; this guide does not send requests.</p><div class="social-guide"><article><h4>Friends</h4><p>Your accepted friends. Inspect their rank, games played, head-to-head record and status. Select Play when offered; choose Unfriend and confirm to remove someone.</p></article><article><h4>Requests</h4><p>Accept or Decline incoming requests. Cancel Request removes an outgoing request. The Friends button may show a pending-request count.</p></article><article><h4>History</h4><p>Find previous opponents, newest first. Review games together and add or challenge an eligible player.</p></article><article><h4>Recommended</h4><p>Find suggested players based on game history, skill similarity, mutual friends and invitations. Read the recommendation reason.</p></article><article><h4>Search</h4><p>Enter a registered player's ID or nickname. Choose Search, then Add Friend on the correct profile. The recipient can accept your request.</p></article></div><h4>Challenge a friend</h4><ol class="instruction-flow"><li>Open Friends and locate your friend.</li><li>Check their availability and select Play when offered.</li><li>Wait for the friend to accept the Competitive Online request.</li><li>Once connected, play the ranked match. For casual play, use the separate Friendly invitation-link flow.</li></ol><h4>Understand online status</h4><div class="status-guide"><article><h4>Online - Available</h4><p>Online and eligible for a challenge when Play is shown.</p></article><article><h4>Online - Away</h4><p>Online but away or inactive. Do not assume an immediate reply; use an available action only if offered.</p></article><article><h4>Online - Not Available</h4><p>Online but not currently available for another match.</p></article><article><h4>Not Online</h4><p>Not currently online. Recheck later.</p></article></div></section>
+<section class="guide-block searchable" id="rankings" data-search="competitive coins wallet coin leaderboard global monthly score rank profile games played virtual rewards"><div class="block-head"><div><span class="block-number">06</span><h3>Coins, rankings and player profiles</h3></div></div><div class="two-column"><article><h4>Wallet Coins</h4><p>Competitive games settle points as virtual in-game Coins. Your signed-in account shows its Wallet balance. Friendly and Training games do not change competitive rankings. Coins are game rewards, not cash.</p></article><article><h4>Leaderboards</h4><p>Open Leaderboards from the main menu. Choose Global or Monthly to inspect standings and player statistics. Compare games played, competitive performance and rank. Wallet balance and leaderboard performance are different measures.</p></article></div></section>
+<section class="practice-callout" id="practice"><div><span class="kicker">03 / PRACTICE WHAT YOU LEARNED</span><h2>Ready for your first hand?</h2><p>Training Mode walks through your decisions with suggested cards and explanations. Start there, then play with friends when you're comfortable.</p></div><button type="button" id="practiceBtn">Start Training Mode <span aria-hidden="true">↗</span></button></section>
+</div>
  </section>
 <details class="optional-media section-shell" id="optionalMedia"><summary>Optional: existing video and animated walkthroughs</summary><section class="recorded-video-section section-shell" id="game-videos" aria-labelledby="gameVideosTitle">
   <div class="section-heading">
@@ -292,6 +311,6 @@
 <footer class="footer section-shell"><div><span class="mark">GoStop <em>Live!</em></span><span> PLAYER GUIDE</span></div><p>Rules and scoring for GoStop Live! · Card artwork: Spenĉjo after Marcus Richert and Louie Mantia Jr., CC BY-SA 4.0.</p><a href="#top">Back to top ↑</a></footer>
 <div class="mini-toast" id="learnToast" role="status" aria-live="polite" hidden></div>
 <script src="./game-engine.js"></script>
-<script src="./learn-center.js?v=20261206-masterclass-1"></script>
+<script src="./learn-center.js?v=20261206-player-tabs-1"></script>
 </body>
 </html>
