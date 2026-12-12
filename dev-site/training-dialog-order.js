@@ -37,10 +37,11 @@
  document.addEventListener('click',event=>{
   const target=event.target;
   if(target?.closest?.('#trainingModeBtn')){training=true;deferred=false;return;}
-  if(target?.closest?.('#playSoloBtn,#quitYesBtn,#resultQuitBtn')){
-   if(target.closest('#playSoloBtn,#quitYesBtn'))training=false;
+  if(target?.closest?.('#playSoloBtn,#quitYesBtn')){
+   training=false;
    deferred=false;return;
   }
+  if(training&&target?.closest?.('#playAgainBtn,#newGameYesBtn')){deferred=false;return;}
   // Native Quit NO closes the dialog in its own click listener. Restoring
   // before that listener runs would clear the deferred result while Quit is
   // still open. The dialog's actual 'close' event below restores it safely.

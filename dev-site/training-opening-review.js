@@ -287,7 +287,7 @@ observer.observe(document.body,{childList:true,subtree:false});
 document.addEventListener('click',event=>{
  if(event.target?.closest?.('#trainingModeBtn')){active=true;reviewedGameId=null;roundGoals=[];strategyLayer=null;appliedModelVersion=null;appliedModelExamples=0;refreshModel();schedule();}
  else if(active&&event.target?.closest?.('#playAgainBtn,#newGameYesBtn')){roundGoals=[];strategyLayer=null;appliedModelVersion=null;appliedModelExamples=0;refreshModel();schedule();}
- else if(event.target?.closest?.('#playSoloBtn,#quitYesBtn,#resultQuitBtn')){active=false;roundGoals=[];strategyLayer=null;modelRequest++;modelPending=false;downloadedOpeningModel=null;appliedModelVersion=null;appliedModelExamples=0;clear();}
+ else if(event.target?.closest?.('#playSoloBtn,#quitYesBtn')){active=false;roundGoals=[];strategyLayer=null;modelRequest++;modelPending=false;downloadedOpeningModel=null;appliedModelVersion=null;appliedModelExamples=0;clear();}
 },{capture:true});
 Object.defineProperty(globalThis,'GoStopDevOpeningReview',{configurable:true,value:Object.freeze({
  getRoundGoals:()=>roundGoals.slice(),
