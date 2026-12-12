@@ -8,15 +8,20 @@ async function mount(page,{training=true}={}){
   <dialog id="quitConfirmDialog">
    <h2>Quit game?</h2><button id="quitNoBtn">No</button><button id="quitYesBtn">Yes</button>
   </dialog>
-  <dialog id="resultDialog"><section class="result-card">Terminal score</section></dialog>
+  <dialog id="resultDialog"><section class="result-card">Terminal score<button id="resultQuitBtn">Quit Game</button><button id="playAgainBtn">Play Again?</button></section></dialog>
  </body></html>`);
  await page.evaluate(()=>{
+  let quitFromResult=false;
+  document.getElementById('resultQuitBtn').addEventListener('click',()=>{
+   quitFromResult=true;document.getElementById('resultDialog').close();document.getElementById('quitConfirmDialog').showModal();
+  });
   document.getElementById('quitYesBtn').addEventListener('click',()=>{
    document.getElementById('quitConfirmDialog').close();
    document.getElementById('soloStartOverlay').hidden=false;
   });
   document.getElementById('quitNoBtn').addEventListener('click',()=>{
    document.getElementById('quitConfirmDialog').close();
+   if(quitFromResult){quitFromResult=false;document.getElementById('resultDialog').showModal();}
   });
  });
  await page.addScriptTag({path:'dev-site/training-dialog-order.js'});
@@ -72,4 +77,15 @@ test('Training Quit ESC restores a deferred terminal result',async({page})=>{
  await expect(page.locator('#resultDialog')).toHaveJSProperty('open',false);
  await page.evaluate(()=>document.getElementById('quitConfirmDialog').close());
  await expect(page.locator('#resultDialog')).toHaveJSProperty('open',true);
+});
+
+test('cancelled result Quit keeps Training active; confirmed Quit exits',async({page})=>{
+ await mount(page);
+ await page.evaluate(()=>document.getElementById('resultDialog').showModal());
+ await page.locator('#resultQuitBtn').click();
+ await expect.poll(()=>page.evaluate(()=>GoStopDevTrainingDialogOrder.getStatus().active)).toBe(true);
+ await page.locator('#quitNoBtn').click();
+ await expect(page.locator('#resultDialog')).toHaveJSProperty('open',true);
+ await page.locator('#resultQuitBtn').click();await page.locator('#quitYesBtn').click();
+ await expect.poll(()=>page.evaluate(()=>GoStopDevTrainingDialogOrder.getStatus().active)).toBe(false);
 });

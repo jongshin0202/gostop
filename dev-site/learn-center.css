@@ -129,3 +129,5 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #20
 .inspect-profile dl{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:.86rem}
 .inspect-profile dd{margin:0}
 @media(max-width:720px){.inspect-grid{grid-template-columns:1fr}.inspect-dialog{padding:15px}.inspect-grid button{min-height:90px}}
+
+.decision-preview{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:7px;background:#173f2e;padding:14px 8px;border-radius:9px;min-height:60px}.decision-preview span{background:#dcb77a;color:#183d2b;border-radius:7px;font-size:.75rem;font-weight:800;padding:9px 10px;text-align:center}.decision-preview span+span{background:#f2e8d8;color:#714738}

@@ -239,3 +239,11 @@ test('both players have six documented inspection controls with accurate guide-o
  await expect(page.locator('#training')).toContainText('trained using experienced GoStop player feedback');
  await expect(page.locator('#training')).toContainText('without affecting competitive rankings or Wallet Coins');
 });
+
+test('How to Use documents all eight native decision and acknowledgement dialogs',async({page})=>{
+ await openGuide(page);await page.locator('#learnTabUse').click();
+ const guide=page.locator('#decisionDialogGuide');
+ await expect(guide.locator('article')).toHaveCount(8);
+ for(const label of ['Shake','Opponent Shakes!','Bomb!','Sake Cup','Go or Stop?','First Poop!','Game result','Quit. Are you sure?'])await expect(guide.getByRole('heading',{name:label,exact:true})).toBeVisible();
+ await expect(guide).toContainText('NO cancels the request');
+});
