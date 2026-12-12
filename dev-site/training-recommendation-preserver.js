@@ -358,6 +358,7 @@ function saferDiscardOverride(currentHandId,currentFloorId){
   humanCaptured:cardIds('#playerCaptured .captured-mini[data-card-id]'),
   computerCaptured:cardIds('#aiCaptured .captured-mini[data-card-id]')
  };
+ visible.goals=globalThis.GoStopDevOpeningReview?.getRoundGoals?.()||[];
  const ranked=logic.safestDiscard(visible,deck,engine.scorePlayer,currentHandId);
  const best=ranked?.choice;
  if(!best)return null;

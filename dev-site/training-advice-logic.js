@@ -210,6 +210,24 @@ function discardDanger(cardId,visible={},deck=[],scorePlayer=null){
   bonus:blue?'blue':red?'red':grass?'grass':birds?'godori':bright?'bright':null,
   evidence};
 }
+// A low-value Single may be the only remaining hand card that can capture
+// a future Bright, Bird Picture or opening-goal Stripe. Account for that
+// opportunity only among equally safe discards; never assume future draws.
+function futureCaptureOpportunity(cardId,visible,deck){
+ const month=monthOf(cardId);
+ if(unique(visible.hand).filter(id=>monthOf(id)===month).length!==1)return null;
+ const known=new Set([...(visible.hand||[]),...(visible.floor||[]),...(visible.humanCaptured||[]),...(visible.computerCaptured||[])]);
+ const opponent=new Set(visible.computerCaptured||[]);
+ const goals=new Set(visible.goals||[]);
+ const goalSet={'red-stripes':'red','blue-stripes':'blue','plain-stripes':'grass'};
+ const sets=[...goals].map(g=>goalSet[g]).filter(Boolean);
+ const birdsViable=!deck.some(c=>c.flags?.includes('godori')&&opponent.has(c.id));
+ const priority=c=>c.type==='bright'?100:c.flags?.includes('godori')&&birdsViable?90:
+  c.type==='ribbon'&&sets.includes(c.ribbonSet)&&stripePotential(c.ribbonSet,visible,deck).possible?80:0;
+ const matches=deck.filter(c=>c.month===month&&!known.has(c.id)&&priority(c)>0)
+  .sort((a,b)=>priority(b)-priority(a)||a.id.localeCompare(b.id));
+ return matches.length?{targetId:matches[0].id,value:priority(matches[0])}:null;
+}
 function safestDiscard(visible={},deck=[],scorePlayer=null,preferredCardId=null){
  const hand=unique(visible.hand);
  if(!hand.length||!Array.isArray(deck)||typeof scorePlayer!=='function')return null;
@@ -220,12 +238,12 @@ function safestDiscard(visible={},deck=[],scorePlayer=null,preferredCardId=null)
   const value=card?.type==='bright'?100:card?.flags?.includes('godori')?75:
    card?.type==='ribbon'?45:card?.flags?.includes('doublePi')?60:
    card?.type==='pi'?10:30;
-  return {...danger,preserveValue:value,secured:securedDiscard({...visible,cardId})};
+  return {...danger,preserveValue:value,future:futureCaptureOpportunity(cardId,visible,deck),secured:securedDiscard({...visible,cardId})};
  });
  scored.sort((a,b)=>a.maximumGain-b.maximumGain||
   Number(a.critical)-Number(b.critical)||
   Number(b.secured)-Number(a.secured)||Number(a.reachable)-Number(b.reachable)||
-  a.preserveValue-b.preserveValue||Number(b.cardId===preferredCardId)-Number(a.cardId===preferredCardId)||
+  (a.future?.value||0)-(b.future?.value||0)||a.preserveValue-b.preserveValue||Number(b.cardId===preferredCardId)-Number(a.cardId===preferredCardId)||
   a.cardId.localeCompare(b.cardId));
  return {choice:scored[0],alternatives:scored.slice(1)};
 }
@@ -680,6 +698,14 @@ function discardRiskSentence(name,risk,locale){
  const points=risk.maximumGain;
  const threshold=copy[risk.bonus]||
   (e.category==='other'?null:e.afterCount+' '+(labels[e.category]||e.category));
+ const parts=e.breakdown||[];
+ if(parts.length>1&&parts.reduce((sum,part)=>sum+part.points,0)===points){
+  const reason=parts.map(part=>copy[part.category]||(locale==='en'?
+   (part.points<0?'lose ':'')+copy.other(Math.abs(part.points))+' from '+(labels[part.category]||part.category):
+   (labels[part.category]||part.category)+' ('+(part.points>0?'+':'')+part.points+')')).join(' + ')+
+   (locale==='en'?' (total gain: '+copy.other(points)+')':' = +'+points);
+  return DISCARD_CONSEQUENCE[locale](name,reason);
+ }
  const reason=threshold&&locale==='en'&&!risk.bonus?
   copy.other(points)+' by reaching '+threshold:
   threshold&&risk.bonus&&e.breakdown.length===1?threshold:
@@ -699,6 +725,15 @@ const DISCARD_RATIONALE=Object.freeze({
  ja:{unavoidable:(p,o)=>o?'出せる唯一の札です。相手が同じ月の札で取れば'+p+'を得る可能性があります。':'どの札を捨てても相手に得点を与える可能性があります。この札なら同月の札で取られた場合の増加は最大'+p+'です。',safe:o=>o?'出せる唯一の札です。':'捨てられる札の中で相手の即時得点の危険が最も低い選択です。',blocked:'同月の残りの札はすべて確認済みなので、相手はこの札を取れません。'},
  zh:{unavoidable:(p,o)=>o?'这是唯一可弃的牌；若对手能配对收走，可能获得'+p+'。':'所有可弃牌都可能让对手得分；此选择将一次配对收牌的可能得分增量限制为'+p+'。',safe:o=>o?'这是唯一可弃的牌。':'这是可弃牌中即时得分风险最低的选择。',blocked:'同组其他牌均已确认，对手无法配对收走这张牌。'}
 });
+const FUTURE_DISCARD_COPY={
+ en:(h,f)=>'Keep '+h+' to preserve the chance to capture '+f+' if it appears on the table.',
+ ko:(h,f)=>f+'이 바닥에 나오면 먹을 수 있도록 '+h+'을 남겨 두세요.',
+ es:(h,f)=>'Conserva '+h+' para poder capturar '+f+' si aparece en la mesa.',
+ fr:(h,f)=>'Gardez '+h+' pour pouvoir prendre '+f+' si cette carte apparaît sur la table.',
+ de:(h,f)=>'Behalte '+h+', um '+f+' fangen zu können, falls diese Karte auf den Tisch kommt.',
+ ja:(h,f)=>f+'が場に出たときに取れるように'+h+'を手札に残しましょう。',
+ zh:(h,f)=>'保留'+h+'，以便'+f+'出现在桌面时有机会收走。'
+};
 function safestDiscardExplanation(visible={},deck=[],scorePlayer=null,
  locale='en',label=id=>id,ranked=safestDiscard(visible,deck,scorePlayer)){
  if(!ranked?.choice)return null;
@@ -719,7 +754,9 @@ function safestDiscardExplanation(visible={},deck=[],scorePlayer=null,
  const reason=secured||(best.maximumGain>0
   ?copy.unavoidable(DANGER_COPY[lang].other(best.maximumGain),only)
   :(!best.reachable?copy.blocked:(!alternatives.length?copy.safe(only):'')));
- return [action,reason,...alternatives].filter(Boolean).join(' ');
+ const future=ranked.alternatives.find(r=>r.maximumGain===best.maximumGain&&r.future&&r.future.value>(best.future?.value||0));
+ const keepFuture=future?FUTURE_DISCARD_COPY[lang](label(future.cardId),label(future.future.targetId)):'';
+ return [action,reason,...alternatives,keepFuture].filter(Boolean).join(' ');
 }
 
 const STRIPE_GOALS={
