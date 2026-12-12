@@ -144,9 +144,9 @@ async function start(){
 function stop(){enabled=false;sequence++;snapshot=null;}
 function choose(args){return enabled?evaluate({...args,model:snapshot}):null;}
 if(typeof document!=='undefined')document.addEventListener('click',e=>{
- if(e.target?.closest?.('#trainingModeBtn,#playAgainBtn')&&
+ if(e.target?.closest?.('#trainingModeBtn,#playAgainBtn,#newGameYesBtn')&&
   (e.target.closest('#trainingModeBtn')||enabled))void start();
- else if(e.target?.closest?.('#playSoloBtn,#quitYesBtn,#resultQuitBtn'))stop();
+ else if(e.target?.closest?.('#playSoloBtn,#quitYesBtn'))stop();
 },{capture:true});
 const api=Object.freeze({activeSnapshot,features,evaluate,choose,start,stop,
  getStatus:()=>({enabled,version:snapshot?.version||null,examples:snapshot?.examples||0})});

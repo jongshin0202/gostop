@@ -203,8 +203,8 @@ for(const element of [floor,hand,coach,$('playerCaptured'),$('aiCaptured')].filt
   attributeFilter:['class','hidden','disabled','data-card-id']});
 }
 document.addEventListener('click',event=>{
- if(event.target?.closest?.('#trainingModeBtn')){active=true;clearDraw();schedule();}
- if(event.target?.closest?.('#playSoloBtn,#quitYesBtn,#resultQuitBtn')){active=false;clearDraw();}
+ if(event.target?.closest?.('#trainingModeBtn')||(active&&event.target?.closest?.('#playAgainBtn,#newGameYesBtn'))){active=true;clearDraw();schedule();}
+ if(event.target?.closest?.('#playSoloBtn,#quitYesBtn')){active=false;clearDraw();}
 },{capture:true});
 document.addEventListener('gostop-hand-reset',clearDraw);
 Object.defineProperty(globalThis,'GoStopDevTrainingContextCoach',{configurable:true,value:Object.freeze({

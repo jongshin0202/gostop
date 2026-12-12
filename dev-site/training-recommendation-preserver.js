@@ -60,7 +60,7 @@ const handSignature=()=>[
  ...[...hand.querySelectorAll('.blank-turn-card')].map((_,i)=>'bomb-blank-'+i)
 ].sort().join('|');
 const floorSignature=()=>cardIds('#floor .floor-card[data-card-id]').sort().join('|');
-const specialIsOpen=()=>!!document.querySelector('#shakeDialog[open],#bombDialog[open],#gukjinDialog[open],#decisionDialog[open],#resultDialog[open]');
+const specialIsOpen=()=>!!document.querySelector('#shakeDialog[open],#shakeRevealDialog[open],#bombDialog[open],#gukjinDialog[open],#firstPpeokDialog[open],#decisionDialog[open],#resultDialog[open]');
 
 const cardIds=selector=>[...document.querySelectorAll(selector)].map(el=>el.dataset.cardId).filter(Boolean);
 // Dev-only English fallback: production cardName() has no 'en' DATA entry.
@@ -390,6 +390,9 @@ function sync(){
    reset();return;
   }
  }
+ // Quit is a confirmation, not a committed exit. Preserve the current hint
+ // if the user cancels. Do not present new ordinary advice through any modal.
+ if(document.querySelector('#quitConfirmDialog[open],#trainingFeedbackDialog[open],#devOpeningReview[open]'))return;
  if(specialIsOpen()){
   if(lock){reset();suppressed=true;}
   return;
@@ -546,13 +549,17 @@ const observer=new MutationObserver(sync);
 observer.observe(hand,{subtree:true,childList:true,attributes:true,attributeFilter:['class','data-card-id','disabled']});
 observer.observe(floor,{subtree:true,childList:true,attributes:true,attributeFilter:['class','data-card-id']});
 observer.observe(panel,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','class','style']});
+for(const dialog of document.querySelectorAll('#quitConfirmDialog,#shakeDialog,#shakeRevealDialog,#bombDialog,#gukjinDialog,#firstPpeokDialog,#decisionDialog,#resultDialog,#trainingFeedbackDialog,#devOpeningReview'))
+ observer.observe(dialog,{attributes:true,attributeFilter:['open']});
 for(const marker of document.querySelectorAll('.human-chip,.cpu-chip'))
  observer.observe(marker,{attributes:true,attributeFilter:['class']});
 document.addEventListener('click',event=>{
  const target=event.target;
  if(target?.closest?.('#trainingModeBtn')){
   trainingActive=true;reset();suppressed=false;blankDismissedAt=null;queueMicrotask(sync);
- }else if(target?.closest?.('#quitYesBtn,#playSoloBtn,#resultQuitBtn')){
+ }else if(trainingActive&&target?.closest?.('#playAgainBtn,#newGameYesBtn')){
+  bombTransition=null;reset();suppressed=false;blankDismissedAt=null;queueMicrotask(sync);
+ }else if(target?.closest?.('#quitYesBtn,#playSoloBtn')){
   trainingActive=false;reset();suppressed=false;blankDismissedAt=null;
  }else if(target?.closest?.('#trainingCoachDismiss')){
   if(lock?.blankOverride)blankDismissedAt=blankKey(handSignature(),floorSignature());

@@ -94,9 +94,9 @@ function record(){
 }
 if(dialog)new MutationObserver(record).observe(dialog,{attributes:true,childList:true,subtree:true,attributeFilter:['open','data-card-id']});
 document.addEventListener('click',e=>{
- if(e.target?.closest?.('#trainingModeBtn,#playAgainBtn,#newGameYesBtn')){
+ if(e.target?.closest?.('#trainingModeBtn')||(training&&e.target?.closest?.('#playAgainBtn,#newGameYesBtn'))){
   training=true;revealedGroups.clear();
- }else if(e.target?.closest?.('#playSoloBtn,#quitYesBtn,#resultQuitBtn')){
+ }else if(e.target?.closest?.('#playSoloBtn,#quitYesBtn')){
   training=false;revealedGroups.clear();
  }
 },true);

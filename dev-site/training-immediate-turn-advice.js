@@ -30,7 +30,7 @@ function adviceVisible(){
 function blocked(){
  return !!document.querySelector('.training-opening-dismiss-layer,'+
   '#devOpeningReview[open],#trainingFeedbackDialog[open],'+
-  '#shakeDialog[open],#bombDialog[open],#gukjinDialog[open],'+
+  '#shakeDialog[open],#shakeRevealDialog[open],#bombDialog[open],#gukjinDialog[open],#firstPpeokDialog[open],'+
   '#decisionDialog[open],#resultDialog[open],#quitConfirmDialog[open]');
 }
 function schedule(){
@@ -84,7 +84,7 @@ document.addEventListener('click',event=>{
   active=true;reset();schedule();
  }else if(target?.closest?.('#playAgainBtn,#newGameYesBtn')&&active){
   reset();schedule();
- }else if(target?.closest?.('#playSoloBtn,#quitYesBtn,#resultQuitBtn')){
+ }else if(target?.closest?.('#playSoloBtn,#quitYesBtn')){
   active=false;reset();clearTimer(scanTimer);scanTimer=null;
  }else if(target?.closest?.('.training-opening-dismiss-layer')){
   // The game's own click handler advances the opening presentation.
