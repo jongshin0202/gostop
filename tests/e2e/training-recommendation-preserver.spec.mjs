@@ -281,5 +281,6 @@ test('captures publicly revealed opponent Shake card instead of ordinary stripe'
  });
  await expect.poll(()=>page.evaluate(()=>globalThis.GoStopTrainingRecommendationDev.getStatus().hand)).toBe('m4-4');
  await expect(page.locator('#floor [data-card-id="m4-1"]')).toHaveClass(/training-recommended/);
- await expect(page.locator('#trainingCoachText')).toContainText('shaken');
+ await expect(page.locator('#trainingCoachText')).toContainText('discarded this card after shaking');
+ await expect(page.locator('#trainingCoachText')).toContainText('recover it next turn');
 });
