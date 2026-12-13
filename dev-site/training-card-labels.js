@@ -47,9 +47,9 @@ if(typeof document!=='undefined'&&
  if(text)new MutationObserver(normalize).observe(text,
   {subtree:true,characterData:true,childList:true});
  document.addEventListener('click',event=>{
-  if(event.target?.closest?.('#trainingModeBtn,#playAgainBtn,#newGameYesBtn')){
+  if(event.target?.closest?.('#trainingModeBtn')||(trainingActive&&event.target?.closest?.('#playAgainBtn,#newGameYesBtn'))){
    trainingActive=true;queueMicrotask(normalize);
-  }else if(event.target?.closest?.('#playSoloBtn,#quitYesBtn,#resultQuitBtn')){
+  }else if(event.target?.closest?.('#playSoloBtn,#quitYesBtn')){
    trainingActive=false;
   }
  },{capture:true});

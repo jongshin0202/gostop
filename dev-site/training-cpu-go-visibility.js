@@ -57,7 +57,7 @@ document.addEventListener('click',event=>{
   training=true;prior=count();lastAt=0;resetVisual();document.documentElement.classList.add(CSS_CLASS);
  }else if(t?.closest?.('#playAgainBtn,#newGameYesBtn')&&training){
   prior=count();lastAt=0;resetVisual();
- }else if(t?.closest?.('#playSoloBtn,#quitYesBtn,#resultQuitBtn')){
+ }else if(t?.closest?.('#playSoloBtn,#quitYesBtn')){
   training=false;prior=null;lastAt=0;resetVisual();document.documentElement.classList.remove(CSS_CLASS);
  }
 },{capture:true});

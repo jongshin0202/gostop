@@ -13,7 +13,7 @@ const pictureButton=document.getElementById('gukjinPictureBtn');
 const learner=globalThis.GoStopSakeCupLearner;
 let model=null,request=0,active=false;
 function load(){active=true;model=null;const id=++request;Promise.resolve().then(()=>globalThis.GoStopTrainingCloud?.inference?.()).then(response=>{if(id===request&&response?.ok&&response.activeSakeCupModel?.version===response.developmentModelVersion)model=response.activeSakeCupModel;}).catch(()=>{});}
-document.addEventListener('click',event=>{if(event.target?.closest?.('#trainingModeBtn')||(active&&event.target?.closest?.('#playAgainBtn,#newGameYesBtn')))load();else if(event.target?.closest?.('#playSoloBtn,#quitYesBtn,#resultQuitBtn')){active=false;request++;model=null;}},{capture:true});
+document.addEventListener('click',event=>{if(event.target?.closest?.('#trainingModeBtn')||(active&&event.target?.closest?.('#playAgainBtn,#newGameYesBtn')))load();else if(event.target?.closest?.('#playSoloBtn,#quitYesBtn')){active=false;request++;model=null;}},{capture:true});
 function applyLearnedChoice(){
  if(!active||!model||!learner||!dialog.open||reason.hidden||!pictureButton)return;
  const ids=selector=>[...new Set([...document.querySelectorAll(selector)].map(el=>el.dataset.cardId).filter(id=>/^m(?:[1-9]|1[0-2])-[1-4]$/.test(id)))];

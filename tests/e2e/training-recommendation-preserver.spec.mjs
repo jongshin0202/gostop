@@ -16,7 +16,7 @@ async function fixture(page,{lang='en',initialText='Play Rose onto Rose on the t
  </div>
  <dialog id="shakeDialog"><div class="special-rule-card">Shake advice</div></dialog>
  <dialog id="bombDialog"><div class="special-rule-card">Bomb advice</div></dialog>
- <dialog id="resultDialog"></dialog></body></html>`);
+ <dialog id="resultDialog"><button id="resultQuitBtn">Quit Game</button></dialog><dialog id="quitConfirmDialog"><button id="quitNoBtn">No</button></dialog></body></html>`);
  await page.addStyleTag({path:'styles.css'});
  await page.addStyleTag({path:'dev-site/training-recommendation-preserver.css'});
  await page.addScriptTag({path:'dev-site/training-recommendation-preserver.js'});
@@ -281,5 +281,27 @@ test('captures publicly revealed opponent Shake card instead of ordinary stripe'
  });
  await expect.poll(()=>page.evaluate(()=>globalThis.GoStopTrainingRecommendationDev.getStatus().hand)).toBe('m4-4');
  await expect(page.locator('#floor [data-card-id="m4-1"]')).toHaveClass(/training-recommended/);
- await expect(page.locator('#trainingCoachText')).toContainText('shaken');
+ await expect(page.locator('#trainingCoachText')).toContainText('discarded this card after shaking');
+ await expect(page.locator('#trainingCoachText')).toContainText('recover it next turn');
+});
+
+test('cancelled result Quit does not deactivate recommendation or shared inference',async({page})=>{
+ await fixture(page);
+ await page.addScriptTag({path:'dev-site/training-model-inference.js'});
+ await page.evaluate(()=>{
+  document.getElementById('resultQuitBtn').addEventListener('click',()=>{
+   document.getElementById('resultDialog').close();document.getElementById('quitConfirmDialog').showModal();
+  });
+  document.getElementById('quitNoBtn').addEventListener('click',()=>{
+   document.getElementById('quitConfirmDialog').close();document.getElementById('resultDialog').showModal();
+  });
+  document.getElementById('trainingModeBtn').click();
+  document.getElementById('resultDialog').showModal();
+ });
+ await page.locator('#resultQuitBtn').click();
+ await expect.poll(()=>page.evaluate(()=>GoStopTrainingRecommendationDev.getStatus().active)).toBe(true);
+ await expect.poll(()=>page.evaluate(()=>GoStopDevTrainingModelInference.getStatus().enabled)).toBe(true);
+ await page.locator('#quitNoBtn').click();
+ await expect(page.locator('#resultDialog')).toHaveJSProperty('open',true);
+ await expect.poll(()=>page.evaluate(()=>GoStopTrainingRecommendationDev.getStatus().active)).toBe(true);
 });

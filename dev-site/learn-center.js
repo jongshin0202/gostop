@@ -106,6 +106,33 @@ fill('desktopControlCards',['m6-3','m6-4','m10-1']);
 fill('mobileControlCards',['m4-3','m4-4','m8-3']);
 fill('gestureBrowse',['m1-1','m2-2','m3-3']);fill('gestureSelect',['m6-1']);fill('gestureFlick',['m4-3']);
 fill('screenOpponent',['m2-1','m4-1']);fill('screenFloor',['m1-2','m4-4','m8-3']);fill('screenHand',['m1-3','m4-3','m8-1']);fill('screenCaptured',['m6-2','m9-1','m11-3']);
+// Guide-only previews: fixed disjoint examples, actual native scoring, no account state.
+const inspection=$('guideInspectDialog');
+if(inspection){
+ const own=['m1-1','m3-1','m8-1','m11-3','m12-4'];
+ const opponent=['m6-2','m9-2','m2-1','m4-1'];
+ const ownScore=scoreIds(own),opponentScore=scoreIds(opponent);
+ fill('inspectOwnCards',own.slice(0,3));fill('inspectOpponentCards',opponent.slice(0,3));
+ $('inspectOwnScore').textContent=ownScore.total+' pts';
+ $('inspectOpponentScore').textContent=opponentScore.total+' pts';
+ const groupDefs=[['Brights','bright','brightPts'],['Pictures','animal','animalPts'],['Stripes','ribbon','ribbonPts'],['Singles','pi','piPts']];
+ function openInspection(key){
+  const isOwn=key.startsWith('own-'),who=isOwn?'Your':'Opponent’s',ids=isOwn?own:opponent,s=isOwn?ownScore:opponentScore;
+  const profile=key.endsWith('-profile');
+  $('guideInspectTitle').textContent=who+' '+(profile?'player information':key.endsWith('-score')?'score breakdown':'captured cards');
+  $('guideInspectContent').innerHTML=profile?
+   '<div class="inspect-profile"><b>'+escapeHtml(isOwn?'Your nickname':'Opponent nickname')+'</b><dl><dt>Session statistics</dt><dd>Displayed when available</dd><dt>Current points</dt><dd>'+s.total+'</dd><dt>Wallet Coins</dt><dd>When applicable</dd><dt>Game status</dt><dd>Current turn / GO / multiplier, when displayed</dd></dl></div>':
+   '<div class="inspect-total">'+s.total+' total points</div>'+groupDefs.map(([label,type,field])=>{
+    const group=ids.filter(id=>cardById(id).type===type);
+    return '<section class="inspect-group"><h5>'+label+' · '+s[field]+' pts</h5>'+(type==='pi'?'<p>'+s.piCount+' effective Single units · '+group.length+' physical cards</p>':'')+
+     (group.length?cardsMarkup(group):'<p>No cards in this category</p>')+'</section>';
+   }).join('');
+  if(!inspection.open)inspection.showModal();
+ }
+ $('screenInspection').addEventListener('click',event=>{const button=event.target.closest('[data-inspect]');if(button)openInspection(button.dataset.inspect);});
+ $('guideInspectClose').addEventListener('click',()=>inspection.close());
+ inspection.addEventListener('click',event=>{if(event.target===inspection)inspection.close();});
+}
 fill('coachOpening',['m1-2','m2-2','m3-2']);fill('coachMove',['m2-3','m2-2']);fill('coachSpecial',['m9-1']);
 
 const deviceTabs=[{button:$('desktopGuideTab'),view:$('desktopControls')},{button:$('mobileGuideTab'),view:$('mobileControls')}];
@@ -208,12 +235,12 @@ const chapterDefs=[
  ]},
  {title:'Find your way around',label:'Menu and table layout',scenes:[
   {title:'One game. Different ways to play.',description:'The main menu separates Friendly Gaming from Competitive Gaming. You can also open Leaderboards and the How-to guide.',visual:'friendly',duration:17},
-  {title:'Your game table',description:'Your hand is below, the deck and table cards are in the center, and your opponent is above. Tap scores and captured cards for details.',visual:'table',duration:18}
+  {title:'Your game table',description:'Your hand is below, the deck and table cards are in the center, and your opponent is above. Tap either player’s score or captured cards for a detailed breakdown, or tap a player name to view player information.',visual:'table',duration:18}
  ]},
  {title:'PC and Mobile Controls',label:'Click, tap, flick and inspect',scenes:[
   {title:'Computer: click to select.',description:'Click a card to select it. Click the selected card again to play it where the interface asks for confirmation.',visual:'tap',duration:18},
   {title:'Phone: tap or flick up.',description:'Tap a card twice, or use an upward flick. Slide across your hand horizontally to browse without throwing.',visual:'flick',duration:18},
-  {title:'If two targets match, choose one.',description:'Tap or click the table card you want to take. Check your score and captured cards to understand the result.',visual:'inspect',duration:18}
+  {title:'If two targets match, choose one.',description:'Tap or click the table card you want to take. Check both players’ scores and captured cards to understand the result and identify possible scoring threats.',visual:'inspect',duration:18}
  ]},
  {title:'Friendly & Competitive Modes',label:'Training, friends, Coins and ranking',scenes:[
   {title:'Friendly Gaming',description:'Train with coaching, play casually against the computer, or create a room link to play with a friend. No ranked Coin impact.',visual:'friendly',duration:19},

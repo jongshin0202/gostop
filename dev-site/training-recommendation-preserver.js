@@ -60,7 +60,7 @@ const handSignature=()=>[
  ...[...hand.querySelectorAll('.blank-turn-card')].map((_,i)=>'bomb-blank-'+i)
 ].sort().join('|');
 const floorSignature=()=>cardIds('#floor .floor-card[data-card-id]').sort().join('|');
-const specialIsOpen=()=>!!document.querySelector('#shakeDialog[open],#bombDialog[open],#gukjinDialog[open],#decisionDialog[open],#resultDialog[open]');
+const specialIsOpen=()=>!!document.querySelector('#shakeDialog[open],#shakeRevealDialog[open],#bombDialog[open],#gukjinDialog[open],#firstPpeokDialog[open],#decisionDialog[open],#resultDialog[open]');
 
 const cardIds=selector=>[...document.querySelectorAll(selector)].map(el=>el.dataset.cardId).filter(Boolean);
 // Dev-only English fallback: production cardName() has no 'en' DATA entry.
@@ -123,34 +123,45 @@ function reservedPileOverride(currentHandId,currentFloorId){
 
 
 const shakenCopy={
- en:name=>'Capture the opponent’s shaken '+name+' card before it can be reclaimed. Secure the revealed family first.',
- ko:name=>'상대가 흔든 '+name+' 패를 먼저 먹으세요. 상대의 흔든 패를 차단하는 것이 우선입니다.',
- es:name=>'Captura primero la carta '+name+' de la familia que sacudió el rival.',
- fr:name=>'Capturez d’abord la carte '+name+' de la famille révélée par l’adversaire.',
- de:name=>'Nimm zuerst die '+name+'-Karte aus der vom Gegner geschüttelten Familie.',
- ja:name=>'相手が振った'+name+'の札を優先して取ってください。',
- zh:name=>'优先收取对手已亮出并摇牌的'+name+'。'
+ en:(h,f)=>'Play '+h+' onto '+f+'. The computer discarded this card after shaking; it may try to recover it next turn. Capture it now to block that opportunity.',
+ ko:(h,f)=>h+'을 '+f+'에 내세요. 상대가 흔든 패를 버렸으므로 다음 차례에 다시 먹을 수 있습니다. 지금 먹어 차단하세요.',
+ es:(h,f)=>'Juega '+h+' sobre '+f+'. El rival descartó esta carta tras sacudir; podría recuperarla en el próximo turno. Captúrala ahora para impedírselo.',
+ fr:(h,f)=>'Jouez '+h+' sur '+f+'. L’adversaire a défaussé cette carte après avoir secoué ; il pourrait la reprendre au prochain tour. Prenez-la maintenant.',
+ de:(h,f)=>'Spiele '+h+' auf '+f+'. Der Gegner hat diese Karte nach dem Schütteln abgelegt und könnte sie im nächsten Zug zurückholen. Fange sie jetzt.',
+ ja:(h,f)=>h+'を'+f+'に出しましょう。相手が振った札を捨てたので、次の手番で回収する可能性があります。今取って阻止しましょう。',
+ zh:(h,f)=>'用'+h+'配对'+f+'。对手摇牌后打出此牌，下回合可能试图收回。现在收走，阻止对手。'
+};
+const criticalShakeCopy={
+ en:'This capture takes priority over blocking the shaken family because it offers a more urgent scoring or defensive opportunity.',
+ ko:'더 중요한 득점 또는 방어 기회이므로 상대의 흔든 패를 차단하는 것보다 우선합니다.',
+ es:'Esta captura tiene prioridad por una oportunidad de puntuación o defensa más urgente.',
+ fr:'Cette prise est prioritaire pour une occasion de marquer ou de défendre plus urgente.',
+ de:'Dieser Fang hat wegen einer dringenderen Punkte- oder Verteidigungschance Vorrang.',
+ ja:'より重要な得点または防御の機会なので、この札を優先します。',
+ zh:'此收牌有更紧迫的得分或防守机会，应优先于阻止摇牌。'
 };
 function shakenOverride(currentHandId,currentFloorId){
- if(!shaken?.choose||!currentHandId||!currentFloorId)return null;
+ if(!shaken?.choose||!currentHandId)return null;
  const deck=globalThis.GoStopEngine?.masterDeck||[];
  if(!Array.isArray(deck))return null;
  const choice=shaken.choose({
   handIds:cardIds('#playerHand .hand-card[data-card-id]'),
   floorIds:cardIds('#floor .floor-card[data-card-id]'),
   ownCapturedIds:cardIds('#playerCaptured .captured-mini[data-card-id]'),
+  opponentCapturedIds:cardIds('#aiCaptured .captured-mini[data-card-id]'),
   deck,scorePlayer:globalThis.GoStopEngine?.scorePlayer,
   recommendedHandId:currentHandId,recommendedFloorId:currentFloorId
  });
- if(!choice)return null;
- const el=hand.querySelector('.hand-card[data-card-id="'+choice.handId+'"]');
- if(!el||!floor.querySelector('.floor-card[data-card-id="'+choice.floorId+'"]'))return null;
- const lang=document.documentElement.lang||'en';
- const card=deck.find(x=>x.id===choice.handId);
- const name=cardLabel(choice.handId);
- return {...choice,text:(shakenCopy[lang]||shakenCopy.en)(name)};
+ if(!choice||!hand.querySelector('.hand-card[data-card-id="'+choice.handId+'"]')||
+ !floor.querySelector('.floor-card[data-card-id="'+choice.floorId+'"]'))return null;
+ const lang=document.documentElement.lang||'en',h=cardLabel(choice.handId),f=cardLabel(choice.floorId);
+ if(choice.criticalAlternative){
+  const logic=globalThis.GoStopDevTrainingAdviceLogic;
+  const action=logic?.onlyCaptureText?.(choice.handId,choice.floorId,lang,h,f)?.match(/^[^.!?。]+[.!?。]/)?.[0]||h+' → '+f+'.';
+  return {...choice,text:action+' '+(criticalShakeCopy[lang]||criticalShakeCopy.en)};
+ }
+ return {...choice,text:(shakenCopy[lang]||shakenCopy.en)(h,f)};
 }
-
 
 // Read native readiness, never infer a Bomb from a matching triple alone.
 function bombVisible(){
@@ -347,6 +358,7 @@ function saferDiscardOverride(currentHandId,currentFloorId){
   humanCaptured:cardIds('#playerCaptured .captured-mini[data-card-id]'),
   computerCaptured:cardIds('#aiCaptured .captured-mini[data-card-id]')
  };
+ visible.goals=globalThis.GoStopDevOpeningReview?.getRoundGoals?.()||[];
  const ranked=logic.safestDiscard(visible,deck,engine.scorePlayer,currentHandId);
  const best=ranked?.choice;
  if(!best)return null;
@@ -379,6 +391,9 @@ function sync(){
    reset();return;
   }
  }
+ // Quit is a confirmation, not a committed exit. Preserve the current hint
+ // if the user cancels. Do not present new ordinary advice through any modal.
+ if(document.querySelector('#quitConfirmDialog[open],#trainingFeedbackDialog[open],#devOpeningReview[open]'))return;
  if(specialIsOpen()){
   if(lock){reset();suppressed=true;}
   return;
@@ -438,7 +453,7 @@ function sync(){
     floor:corrective?.floorId||recommendedFloor?.dataset.cardId||null,
     title:originalTitle,text:corrective?.text||originalText,ppeokOverride:!!corrective?.stackCardIds,shakenOverride:!!(corrective&&!corrective.stackCardIds&&!corrective.riskOverride&&!corrective.blankOverride&&!corrective.familyPriority&&!corrective.safeTwoPriority&&!corrective.modelPriority&&!corrective.bombPriority),riskOverride:!!corrective?.riskOverride,blankOverride:!!corrective?.blankOverride,familyPriority:!!corrective?.familyPriority,safeTwoPriority:!!corrective?.safeTwoPriority,modelPriority:!!corrective?.modelPriority,bombPriority:!!corrective?.bombPriority,bombIds:corrective?.bombIds||[]};
    const logic=globalThis.GoStopDevTrainingAdviceLogic;
-   if(!lock.bombPriority&&!lock.ppeokOverride&&!lock.blankOverride&&!lock.safeTwoPriority){
+   if(!lock.bombPriority&&!lock.ppeokOverride&&!lock.blankOverride&&!lock.safeTwoPriority&&!lock.shakenOverride){
     const equal=logic?.equivalentFloorTargets?.(lock.hand,lock.floor,bombVisible(),globalThis.GoStopEngine?.masterDeck||[])||[];
     if(equal.length===2){
      lock.equivalentTargets=equal;
@@ -535,13 +550,17 @@ const observer=new MutationObserver(sync);
 observer.observe(hand,{subtree:true,childList:true,attributes:true,attributeFilter:['class','data-card-id','disabled']});
 observer.observe(floor,{subtree:true,childList:true,attributes:true,attributeFilter:['class','data-card-id']});
 observer.observe(panel,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','class','style']});
+for(const dialog of document.querySelectorAll('#quitConfirmDialog,#shakeDialog,#shakeRevealDialog,#bombDialog,#gukjinDialog,#firstPpeokDialog,#decisionDialog,#resultDialog,#trainingFeedbackDialog,#devOpeningReview'))
+ observer.observe(dialog,{attributes:true,attributeFilter:['open']});
 for(const marker of document.querySelectorAll('.human-chip,.cpu-chip'))
  observer.observe(marker,{attributes:true,attributeFilter:['class']});
 document.addEventListener('click',event=>{
  const target=event.target;
  if(target?.closest?.('#trainingModeBtn')){
   trainingActive=true;reset();suppressed=false;blankDismissedAt=null;queueMicrotask(sync);
- }else if(target?.closest?.('#quitYesBtn,#playSoloBtn,#resultQuitBtn')){
+ }else if(trainingActive&&target?.closest?.('#playAgainBtn,#newGameYesBtn')){
+  bombTransition=null;reset();suppressed=false;blankDismissedAt=null;queueMicrotask(sync);
+ }else if(target?.closest?.('#quitYesBtn,#playSoloBtn')){
   trainingActive=false;reset();suppressed=false;blankDismissedAt=null;
  }else if(target?.closest?.('#trainingCoachDismiss')){
   if(lock?.blankOverride)blankDismissedAt=blankKey(handSignature(),floorSignature());

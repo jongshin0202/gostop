@@ -72,7 +72,7 @@ for(const el of ['aiCaptured','playerCaptured','milestoneOverlay'].map(id=>docum
 document.addEventListener('click',ev=>{
  if(ev.target?.closest?.('#trainingModeBtn')){active=true;retried.clear();failedCards.clear();milestoneVisible=false;queueMicrotask(sync);}
  else if(ev.target?.closest?.('#playAgainBtn,#newGameYesBtn')&&active){retried.clear();failedCards.clear();milestoneVisible=false;}
- else if(ev.target?.closest?.('#playSoloBtn,#quitYesBtn,#resultQuitBtn')){active=false;milestoneVisible=false;}
+ else if(ev.target?.closest?.('#playSoloBtn,#quitYesBtn')){active=false;milestoneVisible=false;}
 },true);
 globalThis.GoStopDevTrainingPresentationDiagnostics=Object.freeze({getRecentEvents:()=>JSON.parse(JSON.stringify(rows))});
 })();

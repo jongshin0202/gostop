@@ -178,3 +178,23 @@ test('equal positive discard risks never warn against the recommended card',()=>
  assert.doesNotMatch(copy,/Discarding Rose Single could give/);
  assert.match(copy,/limits the possible gain from a matching capture to 2 points/);
 });
+
+test('preserve sole Pine match for an unseen Pine Bright among equally safe discards',()=>{
+ const v={hand:['m1-3','m3-3','m3-4','m7-1'],floor:[],humanCaptured:[],computerCaptured:[]};
+ const rank=logic.safestDiscard(v,deck,engine.scorePlayer,'m1-3');
+ assert.notEqual(rank.choice.cardId,'m1-3');
+ assert.equal(rank.alternatives.find(r=>r.cardId==='m1-3').future.targetId,'m1-1');
+ const labels=id=>({'m1-3':'Pine Single','m1-1':'Pine Bright','m3-3':'Cherry Single','m3-4':'Cherry Single','m7-1':'Bush Picture'})[id]||id;
+ const copy=logic.safestDiscardExplanation(v,deck,engine.scorePlayer,'en',labels,rank);
+ assert.match(copy,/Keep Pine Single to preserve the chance to capture Pine Bright if it appears on the table/);
+ assert.doesNotMatch(copy,/locked in/);
+ const taken={...v,computerCaptured:['m1-1']};
+ assert.equal(logic.safestDiscard(taken,deck,engine.scorePlayer,'m1-3').alternatives.find(r=>r.cardId==='m1-3')?.future||null,null);
+});
+test('multi-category discard explanation itemizes the actual scoring components',()=>{
+ const v={hand:['m8-3','m12-4','m12-1'],floor:[],humanCaptured:['m12-2','m12-3','m8-4'],
+ computerCaptured:['m2-1','m4-1','m1-3','m1-4','m2-3','m2-4','m3-3','m3-4','m5-3','m6-3','m11-3']};
+ const labels=id=>id==='m8-3'?'Hill Single':id==='m12-4'?'Willow 2x Single':'Willow Bright';
+ const copy=logic.safestDiscardExplanation(v,deck,engine.scorePlayer,'en',labels);
+ assert.match(copy,/5-BIRDIES for 5 points/);assert.match(copy,/1 point from effective Singles/);assert.match(copy,/total gain: 6 points/);
+});

@@ -186,7 +186,7 @@ test('three tabs separate rules, controls and modes; keyboard and global search 
  await expect(page.locator('#controls')).toBeVisible();await expect(page.locator('#cards')).toBeHidden();
  await expect(page.locator('#cross-device')).toContainText('Continue Active Game?');
  await expect(page.locator('#cross-device')).toContainText('Return to PC');
- await expect(page.locator('#game-screen img')).toHaveCount(11);
+ await expect(page.locator('#game-screen .table-explainer img')).toHaveCount(11);
  await page.locator('#learnTabUse').focus();await page.keyboard.press('ArrowRight');
  await expect(page.locator('#learnTabModes')).toBeFocused();
  await expect(page.locator('#learnTabModes')).toHaveAttribute('aria-selected','true');
@@ -217,4 +217,33 @@ test('mobile tabs do not overflow; deep link selects Friends without a game muta
  await page.locator('#guideSearch').fill('unfriend');
  await expect(page.locator('#friends')).toBeVisible();
  await expect(page.locator('#searchCount')).toContainText('matching section');
+});
+
+test('both players have six documented inspection controls with accurate guide-only previews',async({page})=>{
+ await openGuide(page);
+ await page.locator('#learnTabUse').click();
+ const section=page.locator('#game-screen');
+ await expect(section.locator('[data-inspect]')).toHaveCount(6);
+ for(const key of ['own-cards','opponent-cards','own-score','opponent-score','own-profile','opponent-profile']){
+  await section.locator('[data-inspect="'+key+'"]').click();
+  await expect(page.locator('#guideInspectDialog')).toHaveJSProperty('open',true);
+  if(key.endsWith('profile'))await expect(page.locator('#guideInspectContent')).toContainText('Session statistics');
+  else{
+   await expect(page.locator('#guideInspectContent .inspect-group')).toHaveCount(4);
+   await expect(page.locator('#guideInspectContent')).toContainText(key.startsWith('own')?'3 total points':'0 total points');
+  }
+  await page.locator('#guideInspectClose').click();
+  await expect(page.locator('#guideInspectDialog')).toHaveJSProperty('open',false);
+ }
+ await page.locator('#learnTabModes').click();
+ await expect(page.locator('#training')).toContainText('trained using experienced GoStop player feedback');
+ await expect(page.locator('#training')).toContainText('without affecting competitive rankings or Wallet Coins');
+});
+
+test('How to Use documents all eight native decision and acknowledgement dialogs',async({page})=>{
+ await openGuide(page);await page.locator('#learnTabUse').click();
+ const guide=page.locator('#decisionDialogGuide');
+ await expect(guide.locator('article')).toHaveCount(8);
+ for(const label of ['Shake','Opponent Shakes!','Bomb!','Sake Cup','Go or Stop?','First Poop!','Game result','Quit. Are you sure?'])await expect(guide.getByRole('heading',{name:label,exact:true})).toBeVisible();
+ await expect(guide).toContainText('NO cancels the request');
 });
