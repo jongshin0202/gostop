@@ -601,6 +601,29 @@ function trainingBombReadyGroups(visible={},deck=[]){
  const armed=new Set(unique(visible.armedHandIds));
  return trainingTripleMatchGroups(visible,deck).filter(group=>group.handIds.every(id=>armed.has(id)));
 }
+// Every card in a ready Bomb family is in our hand or on the table, so
+// another player cannot take it. Do not spend that capture before a different
+// matching family. A shaken (non-armed) triple is not a ready Bomb.
+function trainingNonBombCaptureOptions(visible={},deck=[]){
+ const groups=trainingBombReadyGroups(visible,deck);
+ const locked=new Set(groups.flatMap(group=>group.handIds));
+ return captureOptions(visible).filter(option=>!locked.has(option.handId));
+}
+const DEFER_BOMB_COPY=Object.freeze({
+ en:(h,f)=>'Play '+h+' onto '+f+'. Save the locked Bomb until no other capture is available.',
+ ko:(h,f)=>h+'을 '+f+'에 내세요. 다른 먹을 패가 없을 때까지 확보된 폭탄은 남겨두세요.',
+ es:(h,f)=>'Juega '+h+' sobre '+f+'. Guarda la Bomba asegurada hasta que no haya otra captura.',
+ fr:(h,f)=>'Jouez '+h+' sur '+f+'. Gardez la Bombe assurée tant qu’une autre prise est possible.',
+ de:(h,f)=>'Spiele '+h+' auf '+f+'. Hebe die sichere Bombe auf, bis kein anderer Fangzug möglich ist.',
+ ja:(h,f)=>h+'を'+f+'に出しましょう。他に取れる札がなくなるまで確保済みの爆弾を温存しましょう。',
+ zh:(h,f)=>'用'+h+'配对'+f+'。等没有其他牌可收时，再使用已锁定的炸弹。'
+});
+function trainingDeferredBombReason(handLabel,floorLabel,locale='en',equivalent=false){
+ const copy=(DEFER_BOMB_COPY[locale]||DEFER_BOMB_COPY.en)(handLabel,floorLabel);
+ if(!equivalent)return copy;
+ const first=/^[^.!?。]+[.!?。]\s*/;
+ return equivalentFloorCopy(handLabel,floorLabel,locale).match(first)[0].trim()+' '+copy.replace(first,'');
+}
 const NON_BOMB_TRIPLE_COPY=Object.freeze({
  en:(h,f)=>'Play '+h+' onto '+f+'. A Bomb is not allowed for this family.',
  ko:(h,f)=>h+'을 '+f+'에 내세요. 이 월 패는 폭탄을 할 수 없습니다.',
@@ -794,7 +817,7 @@ function exposedGoalStripeText(handId,floorId,locale,handName,floorName){
  const action=onlyCaptureText(handId,floorId,locale,handName,floorName).match(/^[^.!?。]+[.!?。]/)?.[0];
  return [action,GOAL_STRIPE_COPY[locale]||GOAL_STRIPE_COPY.en].filter(Boolean).join(' ');
 }
-const api=Object.freeze({exposedGoalStripe,exposedGoalStripeText,monthOf,securedDiscard,lockedDiscardReason,trainingTripleMatchGroups,trainingBombReadyGroups,trainingBombReadyReason,trainingNormalTripleReason,familyPairTimingReason,safestDiscardExplanation,immediateStripePointReason,drawTargetScore,recommendDrawTarget,stripePotential,captureOptions,onlyCaptureOption,onlyCaptureText,discardDanger,safestDiscard,riskyDiscardCopy,captureComparison,captureComparisonCopy,verifiedCaptureGain,equivalentFloorTargets,equivalentFloorCopy,discardText,recommendBombBlank,bombBlankText,bombOnlyText,T,options,cardsFor});
+const api=Object.freeze({exposedGoalStripe,exposedGoalStripeText,monthOf,securedDiscard,lockedDiscardReason,trainingTripleMatchGroups,trainingBombReadyGroups,trainingNonBombCaptureOptions,trainingDeferredBombReason,trainingBombReadyReason,trainingNormalTripleReason,familyPairTimingReason,safestDiscardExplanation,immediateStripePointReason,drawTargetScore,recommendDrawTarget,stripePotential,captureOptions,onlyCaptureOption,onlyCaptureText,discardDanger,safestDiscard,riskyDiscardCopy,captureComparison,captureComparisonCopy,verifiedCaptureGain,equivalentFloorTargets,equivalentFloorCopy,discardText,recommendBombBlank,bombBlankText,bombOnlyText,T,options,cardsFor});
 root.GoStopDevTrainingAdviceLogic=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

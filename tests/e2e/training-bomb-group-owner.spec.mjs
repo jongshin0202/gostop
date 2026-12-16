@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 
-async function setup(page){
+async function setup(page,{otherCapture=false}={}){
  await page.goto('/',{waitUntil:'domcontentloaded'});
  await page.setContent(`<!doctype html><html lang="en"><head></head><body>
  <button id="trainingModeBtn">Training</button><button id="playSoloBtn">Solo</button>
@@ -15,7 +15,7 @@ async function setup(page){
   <button class="card hand-card armed-bomb-card" data-card-id="m5-3">Iris Single</button>
   <button class="card hand-card" data-card-id="m3-4">Cherry Single</button>
  </div>
- <div id="floor"><button class="floor-card" data-card-id="m5-4">Iris Single</button></div>
+ <div id="floor"><button class="floor-card" data-card-id="m5-4">Iris Single</button>${otherCapture?'<button class="floor-card" data-card-id="m3-3">Cherry Single</button>':''}</div>
  <div id="playerCaptured"></div><div id="aiCaptured"></div>
  <dialog id="shakeDialog"></dialog><dialog id="bombDialog"></dialog>
  <dialog id="gukjinDialog"></dialog><dialog id="decisionDialog"></dialog>
@@ -27,7 +27,8 @@ async function setup(page){
  {id:'m5-1',month:5,type:'animal',flags:[]},
  {id:'m5-2',month:5,type:'ribbon',ribbonSet:'grass',flags:[]},
  {id:'m5-3',month:5,type:'pi',flags:[]},
- {id:'m5-4',month:5,type:'pi',flags:[]}
+ {id:'m5-4',month:5,type:'pi',flags:[]},
+ {id:'m3-3',month:3,type:'pi',flags:[]},{id:'m3-4',month:3,type:'pi',flags:[]}
  ]};});
  await page.addScriptTag({path:'dev-site/training-advice-logic.js'});
  await page.addScriptTag({path:'dev-site/training-recommendation-preserver.js'});
@@ -38,7 +39,8 @@ async function setup(page){
   document.querySelector('#trainingCoachPanel').hidden=false;
  });
  await expect.poll(()=>page.evaluate(()=>
-  globalThis.GoStopTrainingRecommendationDev.getStatus().bombPriority)).toBe(true);
+  globalThis.GoStopTrainingRecommendationDev.getStatus().locked)).toBe(true);
+ expect(await page.evaluate(()=>globalThis.GoStopTrainingRecommendationDev.getStatus().bombPriority)).toBe(!otherCapture);
 }
 
 for(const viewport of [{name:'PC',width:1440,height:900},
@@ -187,3 +189,17 @@ test('isolated presentation observer records the five-bird milestone and capture
  await expect.poll(()=>page.evaluate(()=>globalThis.GoStopDevTrainingPresentationDiagnostics.getRecentEvents().some(x=>x.type==='captured-art-error'&&x.cardId==='m8-3'))).toBe(true);
  await expect.poll(()=>page.evaluate(()=>globalThis.GoStopDevTrainingPresentationDiagnostics.getRecentEvents().some(x=>x.type==='milestone'&&x.birds===5&&x.activeSide==='computer'))).toBe(true);
 });
+
+for(const viewport of [{name:'PC',width:1440,height:900},{name:'Android',width:390,height:844}]){
+ test('defer a ready Bomb when another family can be captured on '+viewport.name,async({page})=>{
+  await page.setViewportSize(viewport);
+  await setup(page,{otherCapture:true});
+  await expect(page.locator('#trainingCoachText')).toContainText('Save the locked Bomb until no other capture is available');
+  await expect(page.locator('#playerHand .matchable')).toHaveCount(1);
+  await expect(page.locator('#playerHand [data-card-id="m3-4"]')).toHaveClass(/matchable/);
+  await expect(page.locator('#floor [data-card-id="m3-3"]')).toHaveClass(/training-recommended/);
+  await expect(page.locator('#floor [data-card-id="m5-4"]')).not.toHaveClass(/training-recommended/);
+  await expect(page.locator('#playerHand .dev-training-bomb-group')).toHaveCount(0);
+  await expect(page.locator('#playerHand .armed-bomb-card')).toHaveCount(3);
+ });
+}
