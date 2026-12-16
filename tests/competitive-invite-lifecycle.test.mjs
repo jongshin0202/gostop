@@ -28,5 +28,5 @@ test('dev generated outgoing challenge has explicit 30-second cleanup if server 
  assert.match(generated,/showToast\(rt\('noResponseTitle'\),5000\)/);
  const build=await readFile(new URL('../dev-site/build.mjs',import.meta.url),'utf8');
  assert.match(build,/instrumentDevCompetitiveInviteLifecycle/);
- assert.match(build,/ranked-client\.js\?v=20261102-invite-lifecycle-1/);
+ assert.match(build,/ranked-client\.js\?v=20261216-training-identity-1/);
 });
