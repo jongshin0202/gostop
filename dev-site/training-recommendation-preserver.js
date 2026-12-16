@@ -169,11 +169,44 @@ function bombVisible(){
   floor:cardIds('#floor .floor-card[data-card-id]'),
   armedHandIds:cardIds('#playerHand .hand-card.armed-bomb-card[data-card-id]')};
 }
-function bombReadyOverride(currentHandId){
+function bombReadyOverride(currentHandId,currentFloorId,originalTitle){
  const logic=globalThis.GoStopDevTrainingAdviceLogic;
  const deck=globalThis.GoStopEngine?.masterDeck||[];
- const ready=logic?.trainingBombReadyGroups?.(bombVisible(),deck)||[];
+ const visible={...bombVisible(),
+  humanCaptured:cardIds('#playerCaptured .captured-mini[data-card-id]'),
+  computerCaptured:cardIds('#aiCaptured .captured-mini[data-card-id]')};
+ const ready=logic?.trainingBombReadyGroups?.(visible,deck)||[];
  if(!ready.length)return null;
+ const alternatives=logic.trainingNonBombCaptureOptions(visible,deck).filter(option=>
+  hand.querySelector('.hand-card[data-card-id="'+option.handId+'"]')&&
+  floor.querySelector('.floor-card[data-card-id="'+option.floorId+'"]'));
+ if(alternatives.length){
+  const same=(a,b)=>a?.handId===b?.handId&&a?.floorId===b?.floorId;
+  const candidate=(choice)=>alternatives.find(option=>same(option,choice));
+  const native=candidate({handId:currentHandId,floorId:currentFloorId});
+  // Keep existing verified strategic overrides when they also preserve the
+  // locked Bomb. Never let one of these choose a ready Bomb over another hit.
+  const strategic=[
+   reservedPileOverride(currentHandId,currentFloorId),
+   shakenOverride(currentHandId,currentFloorId),
+   openingStripeOverride(originalTitle),
+   safeTwoTableOverride(currentHandId,currentFloorId),
+   familyCaptureOverride(currentHandId,currentFloorId)
+  ].find(choice=>candidate(choice));
+  const byId=new Map(deck.map(c=>[c.id,c]));
+  const score=globalThis.GoStopEngine?.scorePlayer;
+  const captured=logic.cardsFor(visible.humanCaptured,deck);
+  const value=option=>typeof score==='function'?Math.max(...['animal','pi'].map(gukjinMode=>
+   score({captured:[...captured,byId.get(option.handId),byId.get(option.floorId)],gukjinMode}).total)):0;
+  const ranked=alternatives.filter(option=>byId.has(option.handId)&&byId.has(option.floorId));
+  ranked.sort((a,b)=>value(b)-value(a)||
+   logic.drawTargetScore(byId.get(b.floorId),visible,deck)-logic.drawTargetScore(byId.get(a.floorId),visible,deck)||
+   (family?.cardPriority(byId.get(b.handId))||0)-(family?.cardPriority(byId.get(a.handId))||0));
+  const picked=strategic||native||ranked[0]||alternatives[0];
+  const lang=document.documentElement.lang||'en';
+  return {...picked,familyPriority:true,deferredBombIds:ready.flatMap(group=>group.handIds),
+   text:logic.trainingDeferredBombReason(cardLabel(picked.handId),cardLabel(picked.floorId),lang)};
+ }
  const group=ready.find(item=>item.handIds.includes(currentHandId))||ready[0];
  if(!group||!group.handIds.every(id=>hand.querySelector('.hand-card[data-card-id="'+id+'"]'))||
    !floor.querySelector('.floor-card[data-card-id="'+group.floorId+'"]'))return null;
@@ -399,7 +432,7 @@ function sync(){
   return;
  }
  // Readiness can change without card IDs changing (e.g. a Shake declaration).
- if(lock?.bombPriority&&!lock.bombIds.every(id=>
+ if((lock?.bombPriority||lock?.deferredBombIds?.length)&&![...(lock.bombIds||[]),...(lock.deferredBombIds||[])].every(id=>
   hand.querySelector('.hand-card.armed-bomb-card[data-card-id="'+id+'"]'))){
   reset();suppressed=false;
  }
@@ -438,7 +471,7 @@ function sync(){
   const originalText=globalThis.GoStopDevTrainingCardLabels?.sanitize?.(sourceText)||
    sourceText;
   if(originalText){
-   const corrective=bombReadyOverride(recommendation.dataset.cardId)||
+   const corrective=bombReadyOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null,originalTitle)||
     bombBlankOverride(recommendedFloor?.dataset.cardId||null,originalTitle)||
     reservedPileOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null)||
     shakenOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null)||
@@ -451,14 +484,16 @@ function sync(){
     normalTripleOverride(recommendation.dataset.cardId,recommendedFloor?.dataset.cardId||null);
    lock={handSignature:sig,floorSignature:tableSig,hand:corrective?.handId||recommendation.dataset.cardId,
     floor:corrective?.floorId||recommendedFloor?.dataset.cardId||null,
-    title:originalTitle,text:corrective?.text||originalText,ppeokOverride:!!corrective?.stackCardIds,shakenOverride:!!(corrective&&!corrective.stackCardIds&&!corrective.riskOverride&&!corrective.blankOverride&&!corrective.familyPriority&&!corrective.safeTwoPriority&&!corrective.modelPriority&&!corrective.bombPriority),riskOverride:!!corrective?.riskOverride,blankOverride:!!corrective?.blankOverride,familyPriority:!!corrective?.familyPriority,safeTwoPriority:!!corrective?.safeTwoPriority,modelPriority:!!corrective?.modelPriority,bombPriority:!!corrective?.bombPriority,bombIds:corrective?.bombIds||[]};
+    title:originalTitle,text:corrective?.text||originalText,ppeokOverride:!!corrective?.stackCardIds,shakenOverride:!!(corrective&&!corrective.stackCardIds&&!corrective.riskOverride&&!corrective.blankOverride&&!corrective.familyPriority&&!corrective.safeTwoPriority&&!corrective.modelPriority&&!corrective.bombPriority),riskOverride:!!corrective?.riskOverride,blankOverride:!!corrective?.blankOverride,familyPriority:!!corrective?.familyPriority,safeTwoPriority:!!corrective?.safeTwoPriority,modelPriority:!!corrective?.modelPriority,bombPriority:!!corrective?.bombPriority,bombIds:corrective?.bombIds||[],deferredBombIds:corrective?.deferredBombIds||[]};
    const logic=globalThis.GoStopDevTrainingAdviceLogic;
    if(!lock.bombPriority&&!lock.ppeokOverride&&!lock.blankOverride&&!lock.safeTwoPriority&&!lock.shakenOverride){
     const equal=logic?.equivalentFloorTargets?.(lock.hand,lock.floor,bombVisible(),globalThis.GoStopEngine?.masterDeck||[])||[];
     if(equal.length===2){
      lock.equivalentTargets=equal;
      lock.familyPriority=true; // preserve precise copy against generic context rewriting
-     lock.text=logic.equivalentFloorCopy(cardLabel(lock.hand),cardLabel(lock.floor),document.documentElement.lang||'en');
+     lock.text=lock.deferredBombIds?.length?
+       logic.trainingDeferredBombReason(cardLabel(lock.hand),cardLabel(lock.floor),document.documentElement.lang||'en',true):
+       logic.equivalentFloorCopy(cardLabel(lock.hand),cardLabel(lock.floor),document.documentElement.lang||'en');
     }
    }
    document.documentElement.classList.add(SCOPE);
