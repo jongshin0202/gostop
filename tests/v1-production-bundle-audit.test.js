@@ -73,3 +73,11 @@ test('explicitly accepted preview records draft exclusion without granting publi
   assert.equal(metadata.ownerApproval,false);
  }finally{await rm(root,{recursive:true,force:true})}
 });
+
+test('release gate requires the reviewed inference-only opening coach when checking a real bundle',()=>{
+ const files=fixture();
+ const result=auditCandidateFiles(files,{expectedInference:pin,expectedOpening:'reviewed read-only coach'});
+ assert.ok(result.failures.some(f=>f.code==='OPENING_COACH_DIFFERS_FROM_REVIEWED_INFERENCE_ONLY_SOURCE'));
+ files.set('dev-training-opening-review.js','reviewed read-only coach');
+ assert.equal(auditCandidateFiles(files,{expectedInference:pin,expectedOpening:'reviewed read-only coach'}).pass,true);
+});

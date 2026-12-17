@@ -20,7 +20,7 @@ export const REQUIRED_FILES=Object.freeze([
 const forbiddenFile=/^(?:admin(?:-dev-portal|\b|\/)|server\/|training-learning\/|training-model-status\.|training-learning-feedback\.js|dev-training-model-progress\.js|dev-training-presentation-diagnostics\.js|dev-training-sake-cup-learner\.js|\.git(?:\/|$)|\.env(?:\.|$)|.*\.(?:toml|map)$|media\/tutorial\/.*\.mp4$)/i;
 const devNetwork=/https?:\/\/(?:gostop-(?:authority|training-learning|offline-invites)-dev\.[^/\s"'<>]+|gostop-dev(?:-[a-z0-9-]+)?\.vercel\.app)(?:[/:?#]|$)/i;
 const learningMutation=/\bGoStopTrainingFeedbackDev\b|\/api\/training\/(?:feedback|special-feedback|opening-feedback|finish|state|release-snapshot|inference|go-stop-feedback|sake-cup-feedback)|\bGoStopTrainingCloud\s*\.\s*(?:state|feedback|finish|openingFeedback|specialFeedback|releaseSnapshot)\b/;
-export function auditCandidateFiles(files,{expectedInference}={}){
+export function auditCandidateFiles(files,{expectedInference,expectedOpening}={}){
  const failures=[];
  const fail=(code,path)=>failures.push({code,path});
  for(const path of REQUIRED_FILES)if(!files.has(path))fail('MISSING_REQUIRED_RELEASE_FILE',path);
@@ -28,6 +28,8 @@ export function auditCandidateFiles(files,{expectedInference}={}){
   fail('PINNED_MODEL_NOT_VERIFIED','training-learning-cloud.js');
  else if(files.get('training-learning-cloud.js')!==expectedInference)
   fail('INFERENCE_SHIM_DIFFERS_FROM_VERIFIED_SNAPSHOT','training-learning-cloud.js');
+ if(expectedOpening!==undefined&&(typeof expectedOpening!=='string'||files.get('dev-training-opening-review.js')!==expectedOpening))
+  fail('OPENING_COACH_DIFFERS_FROM_REVIEWED_INFERENCE_ONLY_SOURCE','dev-training-opening-review.js');
  for(const [path,source] of files){
   if(forbiddenFile.test(path))fail('DEVELOPMENT_ADMIN_OR_DEFERRED_ASSET',path);
   if(typeof source!=='string')continue;
@@ -71,7 +73,8 @@ async function collect(root,dir=root,result=new Map()){
 }
 export async function auditProductionBundle(directory,snapshot,manifest,{acceptLastActivated=false}={}){
  const expectedInference=await prepareInferenceSource(snapshot,manifest,{acceptLastActivated});
- return auditCandidateFiles(await collect(resolve(directory)),{expectedInference});
+ const expectedOpening=await readFile(new URL('../release-site/training-opening-inference.js',import.meta.url),'utf8');
+ return auditCandidateFiles(await collect(resolve(directory)),{expectedInference,expectedOpening});
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
  const [dir,snapshotPath,manifestPath,flag,...extra]=process.argv.slice(2);
