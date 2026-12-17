@@ -29,7 +29,7 @@ data, deploy or merge main without approval of the fully qualified candidate.
 | Fixed model | STAGED PRIVATELY: owner supplied activated v8 on December 16 and explicitly selected last-activated v8 (90 games) for V1 without changing pending feedback from two subsequent games (92 completed). Schema and SHA-256 validate; read-only comparison matches the original 90-game v8 snapshot recorded in #251. Existing offline rehearsal passed 11 guards; Card (84 examples) and Opening (86) qualify, GO/STOP (9) and Special (2) stay rule-based. Actual immutable shim was verified against the active arrays, with only inference exposed. Independent holdout and release-device results remain pending. Never commit real weights, feedback or raw history to Git. |
 | Public frontend packaging | BUILT PRIVATELY: `scripts/build-v1-release.mjs` generates an allowlisted 52-file static frontend from the tested development output without editing protected sources or serving the result. Root production vercel.json remains unchanged. Real v8 shim, production host guards, read-only GO/STOP status, exact inference-only opening coach, local diagnostic exclusion, no expert learning or videos. Actual v8 static gate and all JS syntax checks passed; independent audit passed. Browser qualification pending. |
 | Opening strategy and notifications | Opening coach integrated in the private candidate and pinned by static audit. Planned separate `offline-invites/production-worker.mjs` + `wrangler.production-candidate.toml` use production-only auth binding, production origins and a fresh invitation namespace. Nine mocked tests passed; actual Worker availability, service binding, VAPID setup, push subscription/delivery, and device acceptance NOT verified. Do not deploy or send live tokens until independently provisioned and approved. |
-| Backend parity | BLOCKED: development worker exports distinct game-room, lobby and account-store adapters. Review behavioral differences and production-compatible bindings without altering frozen Worker/game sources or data namespaces. The shared production origin rule currently accepts any gostop-* Vercel hostname (including development); an explicit release-only isolation boundary is required before rollout. Existing ranked rooms may lack the development connection-confirmation marker; drain active matches and verify migration/rollback without resetting player data. Verify current production CORS, credential configuration, auth/email, admin-origin policy, account deletion/privacy and backups. No live writes during preparation. |
+| Backend parity | CANDIDATE SOURCE PREPARED: `server/release-worker.mjs` + `wrangler.v1-candidate.toml` preserve the production Durable Object class/binding names, verification setting, original frozen routing and game/economy logic; use tested development account/lobby adapters and isolated release room adapter without development action-history writes. Explicit public/admin origin boundary rejects development even when misconfigured, preserves existing known public legacy hosts, and requires separate approval for new origins. Six candidate backend tests plus 12 existing lobby/search/daily award regressions passed in isolated storage. Existing ranked rooms may lack the connection-confirmation marker; verify no ongoing matches at cutover, do not force-end them, and prove production-compatible backup/restore, storage compatibility and rollback before any deploy. Actual backend config, auth/email, admin identity, account deletion/privacy and backups are NOT verified. |
 | Asset rights and launch materials | BLOCKED: README explicitly calls for final art/audio licensing audit (including embedded prototype sounds). Inventory rights and public attribution; resolve unknowns before redistribution. Privacy notice, terms/support and clear virtual-coin policy required for release review; no professional video. |
 | Historical defects and regression | Pending: reconcile #305, #300, #299, #297, #278, #263, #251, #235, #232 against actual evidence. #274 professional tutorial video is deferred, not a V1 blocker. Run full suite against exact release artifact with isolated QA data, then targeted physical device confirmation on PC/S22/A17. |
 | Preview and rollback | Static real-v8 bundle audit passed. Run full E2E against the protected preview; verify actual deployed artifact hash, production configuration without exposing secret values, rollback target and backend export/restore readiness. Stage a production build without assigning the live domain only after separate release integration review. |
@@ -55,6 +55,28 @@ a real backend, device, or independent model-accuracy holdout test.
 
 Do not serve the resulting bundle with real production credentials before
 approval. The planned notification endpoint is not provisioned or verified.
+
+## Candidate authority cutover constraints
+
+The candidate Wrangler configuration is separate from the protected root
+`wrangler.toml`. It must not be deployed merely because tests passed. The production
+Worker name matches the existing service deliberately so that account/room/lobby
+and backup Durable Object bindings remain intact. The release-room adapter is
+the tested connection-gating/Friendly-resume code without development action
+audit persistence; it does not alter the protected game rules. Before switching:
+confirm no active ranked or Friendly matches that could be interrupted, validate
+persisted-state compatibility using non-live test copies, ensure an independently
+restorable backup and exact prior Worker version, verify prod secrets by status
+not by disclosure, and agree on the maintenance window. The separate production
+offline-invite Worker must have fresh Durable Object state and only production
+authority binding. No development database, keys, subscriptions or training
+history should be copied into live.
+
+The edge allowlist retains the known legacy public origins `gostop.vercel.app`
+and `jongshin0202.github.io` (already permitted by the frozen Worker), restricts
+admin to the separate admin hosts and blocks development/localhost/lookalike
+origins. The explicit production preview/itch.io origin choice is not made yet;
+do not expand this list using a wildcard.
 
 ## Offline safety gate
 

@@ -103,7 +103,7 @@ jobs:
       - name: Verify development offline notification requests and delivery errors
         run: |
           npm install --prefix offline-invites
-          node --test tests/offline-invites.test.mjs tests/v1-offline-invites.test.mjs
+          node --test tests/offline-invites.test.mjs tests/v1-offline-invites.test.mjs tests/v1-authority.test.mjs
       # Ubuntu 24.04 hosted runners sometimes route apt through an unavailable
       # Azure mirror, preventing Playwright's --with-deps step from ever running.
       # Replace only that mirror with the standard Ubuntu archive; preserve all
