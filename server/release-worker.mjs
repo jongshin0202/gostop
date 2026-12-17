@@ -7,5 +7,5 @@ import {wrapProductionAuthority} from './release-authority-boundary.mjs';
 export {BackupStore} from './worker.mjs';
 export {GameRoom} from './release-game-room.mjs';
 export {AccountStore} from './development-account-store.mjs';
-export {Lobby} from './lobby-development.mjs';
+export {Lobby} from './release-lobby.mjs';
 export default wrapProductionAuthority(worker);

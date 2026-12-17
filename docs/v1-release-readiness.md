@@ -27,10 +27,10 @@ data, deploy or merge main without approval of the fully qualified candidate.
 | Gate | Status / next action |
 | --- | --- |
 | Fixed model | STAGED PRIVATELY: owner supplied activated v8 on December 16 and explicitly selected last-activated v8 (90 games) for V1 without changing pending feedback from two subsequent games (92 completed). Schema and SHA-256 validate; read-only comparison matches the original 90-game v8 snapshot recorded in #251. Existing offline rehearsal passed 11 guards; Card (84 examples) and Opening (86) qualify, GO/STOP (9) and Special (2) stay rule-based. Actual immutable shim was verified against the active arrays, with only inference exposed. Independent holdout and release-device results remain pending. Never commit real weights, feedback or raw history to Git. |
-| Public frontend packaging | BUILT PRIVATELY: `scripts/build-v1-release.mjs` generates an allowlisted 52-file static frontend from the tested development output without editing protected sources or serving the result. Root production vercel.json remains unchanged. Real v8 shim, production host guards, read-only GO/STOP status, exact inference-only opening coach, local diagnostic exclusion, no expert learning or videos. Actual v8 static gate and all JS syntax checks passed; independent audit passed. Browser qualification pending. |
-| Opening strategy and notifications | Opening coach integrated in the private candidate and pinned by static audit. Planned separate `offline-invites/production-worker.mjs` + `wrangler.production-candidate.toml` use production-only auth binding, production origins and a fresh invitation namespace. Nine mocked tests passed; actual Worker availability, service binding, VAPID setup, push subscription/delivery, and device acceptance NOT verified. Do not deploy or send live tokens until independently provisioned and approved. |
+| Public frontend packaging | BUILT PRIVATELY: `scripts/build-v1-release.mjs` generates an allowlisted 52-file static frontend from the tested development output without editing protected sources or serving the result. Root production vercel.json remains unchanged. Real v8 shim, production host guards, read-only GO/STOP status, exact inference-only opening coach, local diagnostic exclusion, no expert learning or videos. Actual v8 static gate and all JS syntax checks passed; independent audit passed. Synthetic-weight packaging and browser smoke passed in CI 49967416141. Real v8 device qualification pending. |
+| Opening strategy and notifications | Opening coach integrated in the private candidate and pinned by static audit. Planned separate `offline-invites/production-worker.mjs` + `wrangler.production-candidate.toml` use production-only auth binding, production origins and a fresh invitation namespace. Thirteen local tests passed including four deletion cases; actual Worker availability, service binding, VAPID setup, push subscription/delivery, and device acceptance NOT verified. Do not deploy or send live tokens until independently provisioned and approved. |
 | Backend parity | CANDIDATE SOURCE PREPARED: `server/release-worker.mjs` + `wrangler.v1-candidate.toml` preserve the production Durable Object class/binding names, verification setting, original frozen routing and game/economy logic; use tested development account/lobby adapters and isolated release room adapter without development action-history writes. Explicit public/admin origin boundary rejects development even when misconfigured, preserves existing known public legacy hosts, and requires separate approval for new origins. Six candidate backend tests plus 12 existing lobby/search/daily award regressions passed in isolated storage. Existing ranked rooms may lack the connection-confirmation marker; verify no ongoing matches at cutover, do not force-end them, and prove production-compatible backup/restore, storage compatibility and rollback before any deploy. Actual backend config, auth/email, admin identity, account deletion/privacy and backups are NOT verified. |
-| Asset rights and launch materials | Art and audio source review documented in `docs/v1-asset-provenance.md` (48/48 individual card license pages, CC BY-SA 4.0; card-contact and explosion source records CC0; owner explicitly confirmed original prototype cues may be distributed). Packaged guide now links artwork/audio credits. Exact explosion-to-upstream-pack fingerprint not independently matched; original repo and pack explicitly list CC0. Privacy/terms/support not yet approved or published. Owner selected GoStop Live! as public-facing service name and support@gostoplive.com forwarding; actual operator identity where required, verified forwarding, notification-data deletion review, policy review and support delivery remain open. |
+| Asset rights and launch materials | Art and audio source review documented in `docs/v1-asset-provenance.md` (48/48 individual card license pages, CC BY-SA 4.0; card-contact and explosion source records CC0; owner explicitly confirmed original prototype cues may be distributed). Packaged guide now links artwork/audio credits. Exact explosion-to-upstream-pack fingerprint not independently matched; original repo and pack explicitly list CC0. Privacy/terms/support not yet approved or published. Owner selected GoStop Live! as public-facing service name and support@gostoplive.com forwarding; actual operator identity where required, live deletion verification, policy review and outgoing support identity remain open. Incoming forwarding verified December 17 by Cloudflare and the receiving Gmail account. |
 | Historical defects and regression | Pending: reconcile #305, #300, #299, #297, #278, #263, #251, #235, #232 against actual evidence. #274 professional tutorial video is deferred, not a V1 blocker. Run full suite against exact release artifact with isolated QA data, then targeted physical device confirmation on PC/S22/A17. |
 | Preview and rollback | Static real-v8 bundle audit passed. Run full E2E against the protected preview; verify actual deployed artifact hash, production configuration without exposing secret values, rollback target and backend export/restore readiness. Stage a production build without assigning the live domain only after separate release integration review. |
 | Owner publication approval | Pending: review exact candidate and all gates; explicit go/no-go before main merge, live alias promotion or production Worker deployment. |
@@ -46,8 +46,7 @@ syntax checks; its sorted per-file SHA-256 list hashes to
 `16284c99574da8d2aebc30bd2041c423c4fc70c4acea3e201aef249c449b8400`.
 No actual model files were uploaded or committed. The synthetic-model candidate
 build and static checks passed too. The local browser executable was unavailable
-(the system chromium launcher has no binary), so CI must execute the route-isolated
-browser smoke. All mock smoke requests are intercepted, external network denied
+(the system chromium launcher has no binary), so the route-isolated browser smoke ran in GitHub CI. All mock smoke requests are intercepted, external network denied
 and service workers blocked; no real production account is used. This is not
 a real backend, device, or independent model-accuracy holdout test.
 
@@ -103,3 +102,17 @@ provenance and rollback independently.
 - iOS: real app experience, signing/TestFlight, iPhone device QA and App
   Store review (including account deletion requirements); no assumption that
   a website wrapper will be accepted.
+
+## December 17 — private notification cleanup
+
+The candidate Lobby uses an external Durable Object binding to the production
+invite namespace. Provision the invite Worker before switching the authority.
+A confirmed admin deletion now purges push subscriptions, preferences and all
+requests involving the account before removing the account. No public purge
+route is exposed. Cleanup failure returns an error and the account can be
+retried. The two stores do not share a transaction. If a later step fails,
+notification settings can already be gone. Retry the operation and verify both
+stores. Exercise concurrent requests and deletion with isolated accounts before
+release. The local suite uses simulated storage and delivery. No production
+records were touched. Verify the binding, delivery, deletion and restoration
+using isolated infrastructure before live rollout.

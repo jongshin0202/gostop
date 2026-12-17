@@ -156,3 +156,56 @@ test('both production web hosts are accepted; development and lookalike origins 
  const preflight=await authority.fetch(new Request(url+'/api/invites/state',{method:'OPTIONS',headers:{Origin:origin,'Access-Control-Request-Method':'GET','Access-Control-Request-Headers':'x-unapproved'}}),{});
  assert.equal(preflight.status,403);
 });
+
+import {Lobby as ReleaseLobby} from '../server/release-lobby.mjs';
+import {AccountStore} from '../server/development-account-store.mjs';
+function deletionFixture(){
+ const s=fixture(),id='acct-receiver-123',other='acct-sender-123';
+ const records=new Map([['account:'+id,{id}],['account:'+other,{id:other}]]);
+ const binding=target=>({idFromName:key=>key,get:()=>target});
+ const env={ADMIN_TOKEN:'mock-token',PRODUCTION_INVITES:binding(s.db)};
+ env.LOBBY=binding(new ReleaseLobby({},env));
+ const accounts=new AccountStore({storage:{get:async k=>records.get(k),list:async()=>new Map(records),delete:async k=>records.delete(k)}},env);
+ s.db.ctx.blockConcurrencyWhile=fn=>fn();
+ Object.assign(s.db.ctx.storage,{
+  list:async({prefix,startAfter='',limit})=>new Map([...s.data].filter(([k])=>k.startsWith(prefix)&&k>startAfter).sort(([a],[b])=>a<b?-1:1).slice(0,limit)),
+  delete:async keys=>{for(const k of keys)s.data.delete(k);}
+ });
+ s.register();s.data.set('pref:'+id,{enabled:false});s.data.set('pref:'+other,{enabled:true});
+ const remove=(confirmPassword='mock-token')=>accounts.fetch(new Request('https://accounts/admin/players/'+id+'/delete',{
+  method:'POST',headers:{'x-gostop-admin':'1'},body:JSON.stringify({reason:'Test deletion',confirmPassword})
+ }));
+ return {...s,records,env,id,other,remove};
+}
+test('confirmed admin deletion purges both directions, including historical pages, without touching unrelated accounts',async()=>{
+ const s=deletionFixture();
+ for(let i=0;i<205;i++)s.data.set('invite:'+i,i%2?{senderId:s.id}:{targetId:s.id});
+ s.data.set('invite:keep',{senderId:s.other,targetId:'third-account'});
+ s.data.set('pending',['0','1','keep']);
+ assert.equal((await s.remove('incorrect')).status,403);
+ assert.equal(s.data.has('subscriptions:'+s.id),true);
+ assert.equal((await s.remove()).status,200);
+ assert.deepEqual([...s.data.keys()].sort(),['invite:keep','pending','pref:'+s.other]);
+ assert.deepEqual(s.data.get('pending'),['keep']);
+ assert.deepEqual([...s.records.keys()],['account:'+s.other]);
+});
+test('missing notification service blocks deletion and preserves the account for retry',async()=>{
+ const s=deletionFixture();delete s.env.PRODUCTION_INVITES;
+ const res=await s.remove();assert.equal(res.status,503);
+ assert.equal((await res.json()).error.code,'INVITE_PURGE_FAILED');
+ assert.ok(s.records.has('account:'+s.id));
+});
+test('notification cleanup has no public endpoint and requires the private admin request',async()=>{
+ const s=deletionFixture();
+ assert.equal((await s.req('/api/invites/system-purge',{method:'POST',body:{accountId:s.id}})).status,404);
+ assert.equal((await s.db.fetch(new Request('https://invite.internal/system-purge',{method:'POST',headers:{'x-actor-id':s.id}}))).status,403);
+ assert.ok(s.data.has('subscriptions:'+s.id));
+});
+test('in-flight push completion cannot restore a deleted invite',async()=>{
+ const s=deletionFixture();
+ s.db.push=async()=>{assert.equal((await s.remove()).status,200);return 1};
+ s.data.delete('pref:'+s.id);
+ const res=await s.req('/api/invites/request',{method:'POST',body:{targetId:s.id}});
+ assert.equal(res.status,409);assert.equal((await res.json()).error,'REQUEST_ENDED');
+ assert.equal([...s.data.keys()].some(k=>k.startsWith('invite:')),false);
+});

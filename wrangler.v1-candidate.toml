@@ -50,3 +50,9 @@ storage = "sqlite"
 [dev]
 port = 8787
 
+
+# Private cross-Worker binding to the same production namespace used by push.
+[[durable_objects.bindings]]
+name = "PRODUCTION_INVITES"
+class_name = "OfflineInviteStore"
+script_name = "gostop-offline-invites"

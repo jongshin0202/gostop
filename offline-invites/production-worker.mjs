@@ -74,6 +74,7 @@ export class OfflineInviteStore{
  }
  async unsubscribe(accountId,endpoint){
   const key='subscriptions:'+accountId,subs=await this.get(key,[]);
+  if(!subs.length)return;
   await this.put(key,subs.filter(s=>s.endpoint!==endpoint));
  }
  async settle(id,why){
@@ -96,15 +97,45 @@ export class OfflineInviteStore{
   await this.put('pending',next);
   if(next.length){
    const times=await Promise.all(next.map(id=>this.get('invite:'+id)));
-   const first=Math.min(...times.map(i=>i.expiresAt));
-   await this.ctx.storage.setAlarm(first);
+   const first=Math.min(...times.filter(Boolean).map(i=>i.expiresAt));
+   if(Number.isFinite(first))await this.ctx.storage.setAlarm(first);
   }
+ }
+ async purgeAccount(actor){
+  // Serialize cleanup against other store events. Include historical requests,
+  // even those no longer referenced in the pending queue.
+  return this.ctx.blockConcurrencyWhile(async()=>{
+   const store=this.ctx.storage, removed=new Set();
+   let cursor;
+   do{
+    const page=await store.list({prefix:'invite:',limit:100,...(cursor?{startAfter:cursor}:{})});
+    const keys=[];
+    for(const [key,record] of page){
+     cursor=key;
+     if(record?.senderId===actor||record?.targetId===actor){
+      keys.push(key);removed.add(key.slice('invite:'.length));
+     }
+    }
+    if(keys.length)await store.delete(keys);
+    if(page.size<100)break;
+   }while(cursor);
+   const pending=await this.get('pending',[]);
+   const retained=[];
+   for(const id of pending)if(!removed.has(id)&&await this.get('invite:'+id))retained.push(id);
+   await this.put('pending',retained);
+   await store.delete(['pref:'+actor,'subscriptions:'+actor]);
+   return json({ok:true,purged:true});
+  });
  }
  async fetch(req){
   const url=new URL(req.url),path=url.pathname,actor=req.headers.get('x-actor-id')||'';
   const actorName=req.headers.get('x-actor-name')||'Player';
   if(path==='/public-key')return json({ok:true,publicKey:(await this.keys()).publicKey});
   if(!validId(actor))return error('AUTH_REQUIRED',401);
+  if(path==='/system-purge'){
+   if(req.method!=='POST'||req.headers.get('x-gostop-system-admin')!=='1')return error('FORBIDDEN',403);
+   return this.purgeAccount(actor);
+  }
   if(req.method==='GET'&&path==='/state'){
    const prefs=await this.get('pref:'+actor,{enabled:true});
    const subscriptions=await this.get('subscriptions:'+actor,[]);
@@ -170,6 +201,9 @@ export class OfflineInviteStore{
    const existingAlarm=await this.ctx.storage.getAlarm();
    await this.ctx.storage.setAlarm(existingAlarm&&existingAlarm>Date.now()?Math.min(existingAlarm,invite.expiresAt):invite.expiresAt);
    const deliveries=await this.push(targetId,{type:'request',requestId:id,from:actorName,expiresAt:invite.expiresAt});
+   // A deletion or cancellation may have completed during the network call.
+   const current=await this.get('invite:'+id);
+   if(!current||current.status!=='pending')return error('REQUEST_ENDED',409);
    if(!deliveries){
      // A request with zero accepted Web Push deliveries is NOT a sent invite.
      // Settle it immediately. Never leave the requester waiting 30 seconds.

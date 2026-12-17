@@ -1,9 +1,8 @@
 # V1 player-facing notices — review draft, NOT authorized for publication
 
 Public-facing service name requested by owner: GoStop Live! (no invented legal
-company name). Proposed contact: support@gostoplive.com, pending forwarding
-verification. Identify the actual responsible operator where applicable before
-publication. Do not claim a registered entity or a working mailbox until verified.
+company name). Incoming mail to support@gostoplive.com verified December 17, 2026. Identify the actual responsible operator where applicable before
+publication. Confirm the outgoing reply identity before launch.
 
 ## Draft privacy notice
 
@@ -33,7 +32,7 @@ receive network information such as your device's IP address when requested.
 We use browser storage for session continuity, settings and authentication.
 
 For access, correction, account deletion or other privacy requests, contact
-[verified support email to be inserted]. We may need to confirm that you control
+support@gostoplive.com. We may need to confirm that you control
 the account before acting. Some records may need to be retained for security,
 legal or operational reasons; actual retention and backup deletion procedures
 must be reviewed and specified rather than promising a period not implemented.
@@ -46,21 +45,18 @@ through the service. Using the service does not convey ownership of third-party
 card artwork. Play fairly, protect your login credentials, do not impersonate
 others, exploit bugs or interfere with other players' accounts and matches.
 Service availability and rankings may change during maintenance or technical
-incidents. If a match or account has a problem, contact the verified support
-address.
+incidents. If a match or account has a problem, contact support@gostoplive.com.
 
 ## Before publication
 
 - Verify operating entity/person, contact details, jurisdiction and applicable
   age/eligibility requirements with the owner; do not invent age cutoff or
   legal guarantees.
-- Verify the support alias receives and can respond to a test message. Never
+- Incoming forwarding passed. Verify replies use the support alias. Never
   disclose the private forwarding destination.
 - Confirm real production retention, logs, host/vendor privacy terms, backups
   and data deletion. Existing admin account deletion source purges account
-  references, active ranked room and backups; confirm the separate production
-  push-invite storage also removes associated subscription/preference/request
-  records and that deletion requests do not expose another account.
+  references, active ranked room and backups; the candidate lobby also requests private notification cleanup. Verify this across the actual Worker bindings before launch.
 - Verify that public player fields, email verification and notification settings
   match code and production behavior. Complete policy review before including
   these notices in the public bundle. Android/iOS distribution requires
