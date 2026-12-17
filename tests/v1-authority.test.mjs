@@ -131,3 +131,57 @@ test('production edge rejects development even when incorrectly configured and k
  assert.equal(admin.status,401);
 });
 
+
+function restoreMemory(){
+ const data=new Map();
+ return {data,get:async k=>structuredClone(data.get(k)),put:async(k,v)=>data.set(k,structuredClone(v)),
+  delete:async k=>data.delete(k),deleteAll:async()=>data.clear(),
+  list:async({prefix=''}={})=>structuredClone(new Map([...data].filter(([k])=>k.startsWith(prefix))))};
+}
+function restoreFixture(){
+ const accounts=restoreMemory(),rooms=restoreMemory(),copies=restoreMemory(),roomCode='ABCD23456789XY',id='acct-test-one';
+ const bind=obj=>({get:()=>obj,idFromName:x=>x});
+ const backup=new bound.BackupStore({storage:copies},{}),env={ADMIN_TOKEN:'fixture-only',BACKUP_STORE:bind(backup)};
+ env.LOBBY=bind(new bound.Lobby({},env));
+ env.GAME_ROOMS=bind(new bound.GameRoom({storage:rooms},env));
+ const store=new bound.AccountStore({storage:accounts},env);
+ accounts.data.set('account:'+id,{id,walletCoins:421,activeRanked:{roomCode},stats:{global:{wins:3}}});
+ accounts.data.set('roomRegistry:'+roomCode,{roomCode});
+ accounts.data.set('ledger:'+id+':1',{amount:21});
+ accounts.data.set('gameSession:one',{roomCode,accountId:id});
+ rooms.data.set('room',{roomCode,participants:[{playerId:id}],turn:9});
+ const state=()=>structuredClone([accounts.data,rooms.data]);
+ const run=async(action,password='fixture-only')=>{
+  const response=await store.fetch(new Request('https://accounts/admin/system-'+action,{method:'POST',
+   headers:{'x-gostop-admin':'1'},body:JSON.stringify({mode:'full',confirmPassword:password,reason:'Isolated rehearsal'})}));
+  return {status:response.status,...await response.json()};
+ };
+ return {accounts,rooms,copies,backup,run,state};
+}
+test('release restore round trip recovers account, ledger, session and room, then reverses to safety copy',async()=>{
+ const f=restoreFixture(),before=f.state();
+ const reset=await f.run('reset');assert.equal(reset.status,200);assert.equal(reset.backup.rooms,1);
+ assert.equal(f.accounts.data.size+f.rooms.data.size,0);
+ f.accounts.data.set('account:later',{id:'later',walletCoins:52});const later=f.state();
+ const result=await f.run('restore');assert.equal(result.status,200);
+ assert.equal(result.restoredFrom.fingerprint,reset.backup.fingerprint);assert.deepEqual(f.state(),before);
+ assert.equal((await f.run('restore')).status,200);assert.deepEqual(f.state(),later);
+});
+test('corrupt snapshot fails verification and rolls back current state',async()=>{
+ const f=restoreFixture();await f.run('reset');
+ const key=[...f.copies.data.keys()].find(k=>k.includes(':room:'));
+ f.copies.data.get(key).room.turn=999;
+ f.accounts.data.set('account:later',{id:'later',walletCoins:78});const current=f.state();
+ const result=await f.run('restore');assert.equal(result.error.code,'RESTORE_VERIFY_FAILED');
+ assert.deepEqual(f.state(),current);
+});
+test('wrong confirmation and missing restore point leave all storage intact',async()=>{
+ const f=restoreFixture(),before=f.state();
+ assert.equal((await f.run('reset','wrong')).status,403);
+ assert.equal((await f.run('restore')).status,404);
+ assert.deepEqual(f.state(),before);assert.equal(f.copies.data.size,0);
+});
+test('backup write failure leaves account and room data intact',async()=>{
+ const f=restoreFixture(),before=f.state();f.copies.put=async()=>{throw new Error('fixture write failure')};
+ assert.equal((await f.run('reset')).status,500);assert.deepEqual(f.state(),before);
+});
