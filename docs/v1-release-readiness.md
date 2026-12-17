@@ -26,7 +26,7 @@ data, deploy or merge main without approval of the fully qualified candidate.
 
 | Gate | Status / next action |
 | --- | --- |
-| Fixed model | BLOCKED: archived Library artifacts reach v7; request the authenticated activated v8 release snapshot from the existing Training status export. Validate shape/digest and confirm no newer unactivated draft. Stage privately; never commit real weights, feedback or raw history to Git. Run existing offline rehearsal and validate device/holdout results; no silently substituted v7. |
+| Fixed model | STAGED PRIVATELY: owner supplied activated v8 on December 16 and explicitly selected last-activated v8 (90 games) for V1 without changing pending feedback from two subsequent games (92 completed). Schema and SHA-256 validate; read-only comparison matches the original 90-game v8 snapshot recorded in #251. Existing offline rehearsal passed 11 guards; Card (84 examples) and Opening (86) qualify, GO/STOP (9) and Special (2) stay rule-based. Actual immutable shim was verified against the active arrays, with only inference exposed. Independent holdout and release-device results remain pending. Never commit real weights, feedback or raw history to Git. |
 | Public frontend packaging | BLOCKED: root vercel.json builds the old public entrypoint and dev-site/build.mjs emits dev-only host guards and dev Worker configuration. Prepare a separate allowlisted generated release artifact; do not change frozen main-game source. Exclude expert feedback/status/learner/diagnostics and deferred MP4/video entry points, use the immutable inference shim for every account, preserve all tested UI and game behavior. Adapt reviewed modules for production host(s) without editing protected source files. |
 | Opening strategy and notifications | BLOCKED: the current opening-review module includes expert feedback references; split its inference-only path while retaining strategic goals. Offline invitations have a dev-only Worker, auth binding and dev origin checks. Provision and verify an isolated production-compatible counterpart before enabling the feature publicly; never send production tokens to development. No feature silently removed. |
 | Backend parity | BLOCKED: development worker exports distinct game-room, lobby and account-store adapters. Review behavioral differences and production-compatible bindings without altering frozen Worker/game sources or data namespaces. Verify current production CORS, credential configuration, auth/email, admin-origin policy, account deletion/privacy and backups. No live writes during preparation. |
@@ -37,7 +37,9 @@ data, deploy or merge main without approval of the fully qualified candidate.
 
 ## Offline safety gate
 
-`node scripts/audit-v1-production-bundle.mjs <private-bundle-dir> <snapshot.json> <manifest.json>`
+`node scripts/audit-v1-production-bundle.mjs <private-bundle-dir> <snapshot.json> <manifest.json> --accept-last-activated`
+
+The explicit flag is required for the owner-approved last-activated v8 export because newer feedback is still pending. The default stays blocked; the flag does not approve production deployment or change draft/active weights. The private development preview builder accepts the same explicit flag and records draft exclusion.
 
 The gate checks required assets, production authority, known development
 endpoints/host-only guards, admin/expert/learning files and the exact immutable

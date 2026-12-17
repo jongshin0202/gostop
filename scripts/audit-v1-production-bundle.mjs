@@ -69,15 +69,15 @@ async function collect(root,dir=root,result=new Map()){
  }
  return result;
 }
-export async function auditProductionBundle(directory,snapshot,manifest){
- const expectedInference=await prepareInferenceSource(snapshot,manifest);
+export async function auditProductionBundle(directory,snapshot,manifest,{acceptLastActivated=false}={}){
+ const expectedInference=await prepareInferenceSource(snapshot,manifest,{acceptLastActivated});
  return auditCandidateFiles(await collect(resolve(directory)),{expectedInference});
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
- const [dir,snapshotPath,manifestPath]=process.argv.slice(2);
- if(!dir||!snapshotPath||!manifestPath){console.error('Usage: node scripts/audit-v1-production-bundle.mjs <private-bundle-dir> <snapshot.json> <manifest.json>');process.exitCode=2;}
+ const [dir,snapshotPath,manifestPath,flag,...extra]=process.argv.slice(2);
+ if(!dir||!snapshotPath||!manifestPath||extra.length||(flag&&flag!=='--accept-last-activated')){console.error('Usage: node scripts/audit-v1-production-bundle.mjs <private-bundle-dir> <snapshot.json> <manifest.json> [--accept-last-activated]');process.exitCode=2;}
  else try{
-  const result=await auditProductionBundle(dir,JSON.parse(await readFile(snapshotPath,'utf8')),JSON.parse(await readFile(manifestPath,'utf8')));
+  const result=await auditProductionBundle(dir,JSON.parse(await readFile(snapshotPath,'utf8')),JSON.parse(await readFile(manifestPath,'utf8')),{acceptLastActivated:flag==='--accept-last-activated'});
   console.log(JSON.stringify(result,null,2));if(!result.pass)process.exitCode=1;
  }catch(error){console.error('RELEASE GATE BLOCKED:',error.message);process.exitCode=1;}
 }
