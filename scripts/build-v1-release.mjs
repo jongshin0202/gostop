@@ -53,6 +53,7 @@ export function transformReleaseFiles(input,{inference,opening}){
    s=stripBetween(s,'      <section id="tutorialVideoView"','      <nav class="tutorial-nav"','      <div class="tutorial-video-actions"></div>\n','legacy tutorial video');
   }else if(name==='learn-center.html'){
    s=stripBetween(s,'<details class="optional-media section-shell" id="optionalMedia">','\n </details>','', 'optional media',{includeEnd:true});
+   s=once(s,'Card artwork: Spenĉjo after Marcus Richert and Louie Mantia Jr., CC BY-SA 4.0.','Card artwork: Spenĉjo after Marcus Richert and Louie Mantia Jr., <a href="https://commons.wikimedia.org/wiki/Category:SVG_Hwatu" target="_blank" rel="noopener noreferrer">source files</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Audio: <a href="https://freesound.org/people/BMacZero/sounds/96127/" target="_blank" rel="noopener noreferrer">BMacZero</a> and <a href="https://github.com/gynura/to_you" target="_blank" rel="noopener noreferrer">gynura / Ninja Adventure</a> (CC0).','art and audio credits');
   }else if(name==='learn-center.js'){
    s=stripBetween(s,'const chips=(items)=>','})();','', 'animated tutorial');
   }else if(name==='dev-training-go-stop-advice.js'){
