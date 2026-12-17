@@ -185,3 +185,24 @@ test('backup write failure leaves account and room data intact',async()=>{
  const f=restoreFixture(),before=f.state();f.copies.put=async()=>{throw new Error('fixture write failure')};
  assert.equal((await f.run('reset')).status,500);assert.deepEqual(f.state(),before);
 });
+
+test('isolated snapshot restores into a different store without resetting the source or overwriting its backup',async()=>{
+ const source=restoreFixture(),destination=restoreFixture();
+ const original=source.state();
+ await source.backup.write('primary',{accountEntries:[{key:'existing',value:1}],rooms:[]});
+ const prior=await source.backup.read('primary');
+ const accountEntries=[...await source.accounts.list()].map(([key,value])=>({key,value}));
+ const rooms=[];
+ for(const {key,value} of accountEntries){
+  if(!key.startsWith('roomRegistry:'))continue;
+  const room=await source.rooms.get('room');
+  assert.equal(room.roomCode,value.roomCode);
+  rooms.push({roomCode:value.roomCode,room});
+ }
+ await destination.backup.write('primary',{accountEntries,rooms},{reason:'Isolated snapshot rehearsal'});
+ destination.accounts.data.clear();destination.rooms.data.clear();
+ assert.equal((await destination.run('restore')).status,200);
+ assert.deepEqual(destination.state(),original);
+ assert.deepEqual(source.state(),original);
+ assert.deepEqual(await source.backup.read('primary'),prior);
+});
