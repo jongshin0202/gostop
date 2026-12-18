@@ -179,3 +179,26 @@ before and after export, authenticate the archive, validate hashes, bookmarks,
 UTC timestamp and SQLite/WAL files, rehearse isolated recovery, then verify
 the encrypted Drive copy and owner-only permissions. Do not rely on software
 rollback references as database recovery evidence.
+
+### December 18 — account deletion qualification
+
+**Passed in isolation.** The original linked-player reproducer now passes.
+The release authority applies the same schema rules to current records and
+both application backup slots. Shared results retain surviving standings
+inputs. Slot identifiers and creation times stay fixed. Updated contents
+receive fresh counts and SHA-256 fingerprints. Each sanitized slot was
+restored into a separate empty test store and the standings rebuilt.
+
+The local run passed 1,063 Node tests and eight synthetic recovery tests.
+Coverage includes partial notification cleanup, failed writes, corrupt
+backups, room replacement, retries, stale balance changes and hibernation.
+The pinned original → candidate → original compatibility exercise passed.
+No live records, deployment or rollback points were changed.
+
+**Before rollout**, verify the PR browser run, then repeat deletion on a
+protected full-size synthetic deployment with the paired invitation service.
+Confirm all room registrations and request limits. On a partial failure
+retry for the same account before reset or restore. Never bypass a failed
+fingerprint check. Keep external archives quarantined on recovery until
+subsequent deletions and opt-outs have been reconciled. The independent
+production export and recovery gate remains open.

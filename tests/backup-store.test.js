@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
 import {BackupStore} from '../server/backup-store.mjs';
+import {fingerprintSnapshot} from '../server/snapshot-fingerprint.mjs';
 
 class MemoryStorage{
   constructor(){this.map=new Map();}
@@ -31,7 +32,11 @@ test('purging an account removes matching records from all restore points so del
     {key:'game:g1',value:{participants:[{accountId:'acct-1'}]}},
     {key:'account:acct-2',value:{id:'acct-2'}}
   ],rooms:[{roomCode:'ABCDEFGHJK2345',room:{participants:[{accountId:'acct-1'}]}}]};
-  await store.fetch(request('/snapshot/write',{method:'POST',body:{slot:'primary',snapshot,metadata:{fingerprint:'original'}}}));
+  const original=await fingerprintSnapshot(store,snapshot);
+  await store.fetch(request('/snapshot/write',{method:'POST',body:{slot:'primary',snapshot,metadata:{fingerprint:original}}}));
   const purged=await (await store.fetch(request('/purge-account',{method:'POST',body:{accountId:'acct-1'}}))).json();assert.equal(purged.ok,true);assert.ok(purged.updated[0].removed>=4);
-  const restored=await (await store.fetch(request('/snapshot/primary'))).json();assert.equal(restored.snapshot.metadata.fingerprint,'');assert.deepEqual(restored.snapshot.accountEntries.map(x=>x.key),['account:acct-2']);assert.equal(restored.snapshot.rooms.length,0);
+  const restored=await (await store.fetch(request('/snapshot/primary'))).json();
+  assert.notEqual(restored.snapshot.metadata.fingerprint,original);
+  assert.equal(restored.snapshot.metadata.fingerprint,await fingerprintSnapshot(store,restored.snapshot));
+  assert.deepEqual(restored.snapshot.accountEntries.map(x=>x.key),['account:acct-2']);assert.equal(restored.snapshot.rooms.length,0);
 });

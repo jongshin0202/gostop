@@ -1,3 +1,5 @@
+import {commitCleanup,deletionPlan,readRows,requireCleanup} from './account-deletion.mjs';
+import {fingerprintSnapshot} from './snapshot-fingerprint.mjs';
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json','cache-control':'no-store'}});
 const clone=value=>value==null?value:JSON.parse(JSON.stringify(value));
 const blankStats=()=>({gamesPlayed:0,wins:0,totalCoinsWon:0,milestones:{}});
@@ -272,17 +274,10 @@ async function correctGame(store,request,id,body){
 }
 
 
-const snapshotEncoder=new TextEncoder();
 const constantTimeEqual=(a,b)=>{a=String(a||'');b=String(b||'');if(!a||!b||a.length!==b.length)return false;let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0;};
 function requireConfirmationPassword(store,body){
   const configured=String(store.env?.ADMIN_TOKEN||'');if(!configured){const error=new Error('Admin password verification is not configured.');error.status=503;error.code='ADMIN_NOT_CONFIGURED';throw error;}
   if(!constantTimeEqual(body?.confirmPassword,configured)){const error=new Error('The admin password was not accepted.');error.status=403;error.code='ADMIN_PASSWORD_INVALID';throw error;}
-}
-const canonicalSnapshot=value=>Array.isArray(value)?value.map(canonicalSnapshot):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonicalSnapshot(value[key])])):value;
-async function fingerprintSnapshot(store,snapshot){
-  const normalized={accountEntries:[...(snapshot.accountEntries||[])].sort((a,b)=>a.key.localeCompare(b.key)),rooms:[...(snapshot.rooms||[])].sort((a,b)=>a.roomCode.localeCompare(b.roomCode))};
-  const digest=await store.crypto.subtle.digest('SHA-256',snapshotEncoder.encode(JSON.stringify(canonicalSnapshot(normalized))));
-  return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
 }
 async function allStorageEntries(store){return [...(await store.storage.list()).entries()].sort(([a],[b])=>a.localeCompare(b)).map(([key,value])=>({key,value:clone(value)}));}
 async function clearStoreStorage(store){if(typeof store.storage.deleteAll==='function')await store.storage.deleteAll();else{const rows=await store.storage.list();for(const key of rows.keys())await store.storage.delete(key);}}
@@ -313,6 +308,7 @@ async function captureRooms(store,entries){
 async function resetRooms(store,roomCodes){for(const roomCode of [...new Set(roomCodes||[])])await roomSystemRequest(store,roomCode,'/system-reset',{method:'POST',body:{}});}
 async function restoreRooms(store,rooms){for(const item of rooms||[])if(item?.roomCode)await roomSystemRequest(store,item.roomCode,'/system-restore',{method:'POST',body:{room:clone(item.room||null)}});}
 async function captureSystemSnapshot(store){
+  requireCleanup(!(await store.storage.list({prefix:'deletionPending:',limit:1})).size);
   const accountEntries=await allStorageEntries(store),rooms=await captureRooms(store,accountEntries),snapshot={accountEntries,rooms},fingerprint=await fingerprintSnapshot(store,snapshot);
   const count=prefix=>accountEntries.filter(item=>item.key.startsWith(prefix)).length;
   return {snapshot,fingerprint,accountCount:count('account:'),gameCount:count('game:'),sessionCount:count('gameSession:')};
@@ -359,31 +355,60 @@ async function performSystemRestore(store,request,body){
     throw error;
   }
 }
-function entryReferencesAccount(key,value,id,account){
-  if(key===`account:${id}`||key.startsWith(`ledger:${id}:`)||key.startsWith(`connection:${id}:`))return true;
-  if((key.startsWith('email:')||key.startsWith('nickname:'))&&String(value)===id)return true;
-  if(key.startsWith('auth:')&&String(value?.accountId||'')===id)return true;
-  if(key.startsWith('game:')&&gameAccountIds(value).includes(id))return true;
-  if(key.startsWith('forceQuit:')&&[value?.accountId,value?.opponentAccountId,value?.account?.id,value?.opponent?.id].map(String).includes(id))return true;
-  if(key.startsWith('gameSession:')&&(value?.accountIds||[]).map(String).includes(id))return true;
-  if(key.startsWith('leaderboardArchive:')||key.startsWith('adminAudit:'))return JSON.stringify(value||{}).includes(id);
-  if(key.startsWith('emailVerification:')||key.startsWith('passwordReset:'))return JSON.stringify(value||{}).includes(id);
-  if(account&&key===`email:${String(account.email||'').toLowerCase()}`)return true;
-  if(account&&key===`nickname:${String(account.nicknameKey||account.nickname||'').toLowerCase()}`)return true;
-  return false;
-}
 async function deletePlayerCompletely(store,request,id,body){
-  const reason=reasonOf(body);requireConfirmationPassword(store,body);const account=await store.accountById(id);if(!account)return json({ok:false,error:{code:'ACCOUNT_NOT_FOUND',message:'Account not found.'}},404);
-  const activeRoom=account.activeRanked?.roomCode;await lobbySystemRequest(store,'/system-delete-account',{accountId:id});if(activeRoom&&/^[A-Z2-9]{14}$/.test(activeRoom))await resetRooms(store,[activeRoom]);
-  if(store.env?.BACKUP_STORE)await backupRequest(store,'/purge-account',{method:'POST',body:{accountId:id}});
-  const rows=await store.storage.list(),deleteKeys=[];for(const [key,value] of rows)if(entryReferencesAccount(key,value,id,account))deleteKeys.push(key);
-  for(const key of deleteKeys)await store.storage.delete(key);
-  if(activeRoom){
-    const others=await store.storage.list({prefix:'account:'});
-    for(const [key,value] of others)if(value?.activeRanked?.roomCode===activeRoom){value.activeRanked=null;await store.storage.put(key,value);}
-    await store.storage.delete(`roomRegistry:${activeRoom}`);
-  }
-  return json({ok:true,deletedAccountId:id,recordsDeleted:deleteKeys.length,reason});
+  const reason=reasonOf(body);
+  requireConfirmationPassword(store,body);
+  const run=async()=>{
+    const rows=await readRows(store.storage);
+    if(!rows.has('account:'+id))return json({ok:false,error:{code:'ACCOUNT_NOT_FOUND',message:'Account not found.'}},404);
+    requireCleanup(rows.get('account:'+id)?.id===id && store.env?.BACKUP_STORE && store.env?.LOBBY);
+    const entries=Array.from(rows,([key,value])=>({key,value})),rooms=[];
+    const pendingKey='deletionPending:'+id;
+    const roomCodes=[...new Set([...roomCodesFromEntries(entries),...(rows.get(pendingKey)?.roomCodes||[])])];
+    for(let n=0;n<roomCodes.length;n+=5){
+      const batch=await Promise.all(roomCodes.slice(n,n+5).map(async roomCode=>{
+        requireCleanup(/^[A-Z2-9]{14}$/.test(roomCode));
+        const data=await roomSystemRequest(store,roomCode,'/system-snapshot');
+        requireCleanup(data?.ok===true && (data.room===null ||
+          (data.room?.roomCode===roomCode && Array.isArray(data.room.participants))));
+        return {roomCode,room:data.room};
+      }));
+      rooms.push(...batch);
+    }
+    const {retained,codes}=deletionPlan(rows,rooms,id);
+    for(const code of codes)requireCleanup(rooms.some(room=>room.roomCode===code));
+    // External stores commit independently. Each operation is idempotent and
+    // the account remains addressable for retry until every service confirms.
+    const lobby=await lobbySystemRequest(store,'/system-delete-account',{accountId:id});
+    requireCleanup(lobby?.ok===true);
+    const backup=await backupRequest(store,'/purge-account',{method:'POST',body:{accountId:id}});
+    requireCleanup(backup?.ok===true && backup.purged===true);
+    if(codes.size){
+      // Unranked rooms can be identified solely by their participants. Keep
+      // just the codes until the final commit, even if a room is already empty.
+      const pending={roomCodes:[...codes]};
+      await store.storage.put(pendingKey,pending);
+      rows.set(pendingKey,pending);
+      requireCleanup(JSON.stringify(await store.storage.get(pendingKey))===JSON.stringify(pending));
+    }
+    for(const code of codes){
+      const reset=await roomSystemRequest(store,code,'/system-delete-account',{method:'POST',body:{accountId:id}});
+      requireCleanup(reset?.ok===true && reset.purged===true);
+      const check=await roomSystemRequest(store,code,'/system-snapshot');
+      requireCleanup(check?.ok===true && check.room===null);
+    }
+    await commitCleanup(store.storage,rows,retained);
+    return json({ok:true,deletedAccountId:id,recordsDeleted:rows.size-retained.size-Number(rows.has(pendingKey)),reason});
+  };
+  // Catch inside the gate so an ordinary retryable rejection does not evict the DO.
+  const guarded=async()=>{
+    try{return await run();}
+    catch(error){
+      return json({ok:false,error:{code:error.code||'ACCOUNT_PURGE_FAILED',message:'Deletion incomplete. Retry account deletion.'}},
+        error.status>=400 && error.status<=599 ? error.status : 503);
+    }
+  };
+  return store.state?.blockConcurrencyWhile ? store.state.blockConcurrencyWhile(guarded) : guarded();
 }
 
 export async function handleAdminRequest(store,request){

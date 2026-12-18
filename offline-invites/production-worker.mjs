@@ -116,7 +116,10 @@ export class OfflineInviteStore{
       keys.push(key);removed.add(key.slice('invite:'.length));
      }
     }
-    if(keys.length)await store.delete(keys);
+    if(keys.length){
+     await store.delete(keys);
+     for(const key of keys)if(await store.get(key)!==undefined)throw new Error('Invitation cleanup incomplete');
+    }
     if(page.size<100)break;
    }while(cursor);
    const pending=await this.get('pending',[]);
@@ -124,6 +127,8 @@ export class OfflineInviteStore{
    for(const id of pending)if(!removed.has(id)&&await this.get('invite:'+id))retained.push(id);
    await this.put('pending',retained);
    await store.delete(['pref:'+actor,'subscriptions:'+actor]);
+   if(await store.get('pref:'+actor)!==undefined || await store.get('subscriptions:'+actor)!==undefined ||
+      JSON.stringify(await store.get('pending'))!==JSON.stringify(retained))throw new Error('Invitation cleanup incomplete');
    return json({ok:true,purged:true});
   });
  }

@@ -54,8 +54,21 @@ export class GameRoom{
   async fetch(request){
     const url=new URL(request.url);
     try{
-      if(['/system-snapshot','/system-reset','/system-restore'].includes(url.pathname)){
+      if(['/system-snapshot','/system-reset','/system-restore','/system-delete-account'].includes(url.pathname)){
         if(request.headers.get('x-gostop-system-admin')!=='1')throw new RoomError('SYSTEM_ADMIN_REQUIRED','System admin authorization required.',401);
+        if(request.method==='POST'&&url.pathname==='/system-delete-account'){
+          const {accountId}=await request.json();
+          if(!accountId)return json({ok:false},400);
+          // Recheck membership inside the room. A name alone never authorizes
+          // deletion of a replacement match between inventory and cleanup.
+          const purge=async()=>{
+            const {room}=await this.systemSnapshot();
+            if(room && !room.participants.some(p=>p.accountId===accountId))return json({ok:false},409);
+            if(room)await this.systemReset();
+            return json({ok:true,purged:true});
+          };
+          return await (this.state.blockConcurrencyWhile?this.state.blockConcurrencyWhile(purge):purge());
+        }
         if(request.method==='GET'&&url.pathname==='/system-snapshot')return json(await this.systemSnapshot());
         if(request.method==='POST'&&url.pathname==='/system-reset')return json(await this.systemReset());
         if(request.method==='POST'&&url.pathname==='/system-restore'){const body=await request.json().catch(()=>({}));return json(await this.systemRestore(body.room||null));}

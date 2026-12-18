@@ -165,6 +165,7 @@ function deletionFixture(){
  const binding=target=>({idFromName:key=>key,get:()=>target});
  const env={ADMIN_TOKEN:'mock-token',PRODUCTION_INVITES:binding(s.db)};
  env.LOBBY=binding(new ReleaseLobby({},env));
+ env.BACKUP_STORE=binding({fetch:async()=>Response.json({ok:true,purged:true})});
  const accounts=new AccountStore({storage:{get:async k=>records.get(k),list:async()=>new Map(records),delete:async k=>records.delete(k)}},env);
  s.db.ctx.blockConcurrencyWhile=fn=>fn();
  Object.assign(s.db.ctx.storage,{
@@ -194,6 +195,37 @@ test('missing notification service blocks deletion and preserves the account for
  const res=await s.remove();assert.equal(res.status,503);
  assert.equal((await res.json()).error.code,'INVITE_PURGE_FAILED');
  assert.ok(s.records.has('account:'+s.id));
+});
+test('partial notification purge fails closed and a retry repairs the pending queue',async()=>{
+ const s=deletionFixture(),storage=s.db.ctx.storage,drop=storage.delete;
+ s.data.set('invite:gone',{senderId:s.id,targetId:s.other});
+ s.data.set('invite:keep',{senderId:s.other,targetId:'third-account'});
+ s.data.set('pending',['gone','keep']);
+ storage.delete=keys=>drop(keys.filter(k=>k!=='subscriptions:'+s.id));
+ assert.equal((await s.remove()).status,503);
+ assert.ok(s.records.has('account:'+s.id));
+ assert.ok(s.data.has('subscriptions:'+s.id));
+ storage.delete=drop;
+ assert.equal((await s.remove()).status,200);
+ assert.equal(s.data.has('subscriptions:'+s.id),false);
+ assert.deepEqual(s.data.get('pending'),['keep']);
+ assert.ok(s.data.has('invite:keep'));
+});
+test('hibernation cannot rehydrate deleted lobby identity or peer match pointers',()=>{
+ const id='acct-removed',peer='acct-other';
+ function socket(key){
+  let state={version:1,clientId:key,account:{id:key},autoMatchTried:[id,'third'],autoMatchCandidateId:id};
+  return {deserializeAttachment:()=>state,serializeAttachment:v=>{state=v},close(){}};
+ }
+ const gone=socket(id),keep=socket(peer),state={getWebSockets:()=>[gone,keep]};
+ const lobby=new ReleaseLobby(state,{});
+ lobby.rowsCache=[{accountId:id}];
+ assert.equal(lobby.removeAccountRuntime(id).ok,true);
+ assert.equal(lobby.rowsCache,null);
+ const restored=new ReleaseLobby(state,{});
+ assert.equal(restored.clients.has(gone),false);
+ assert.deepEqual([...restored.clients.get(keep).autoMatchTried],['third']);
+ assert.equal(restored.clients.get(keep).autoMatchCandidateId,null);
 });
 test('notification cleanup has no public endpoint and requires the private admin request',async()=>{
  const s=deletionFixture();
