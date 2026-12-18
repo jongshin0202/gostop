@@ -142,3 +142,23 @@ not yet created. Added local archive verification, SQLite integrity checks,
 Mac helper and eight passing synthetic tests; isolated actual restore remains
 required. Latest prior CI run 50223393556 passed. Privacy review includes 13+
 wording; not a verified legal compliance determination or an age gate.
+
+## December 18 — production recovery preflight
+
+**Release gate open.** The Mac passed FileVault, Python, SQLite and OpenSSL 3
+checks. The three recovery scripts matched the reviewed Git blobs at
+`0080a35dbec6ba68039c8ea7f64b6165b93f64f0`. All eight synthetic tests passed.
+An additional synthetic drill copied a restored SQLite database into memory,
+checked its schema count and ran integrity and foreign-key checks. The selected
+Drive folder listed only the owner's account. Python required the macOS CA
+bundle for Cloudflare TLS validation. Keep certificate verification enabled.
+
+Before closing this gate, record the production snapshot UTC time, per-class
+counts, archive SHA-256, Drive readback digest and owner-only permissions in
+the private operations record. Verify key recovery separately and revoke the
+temporary token. Rehearse each database with its WAL in isolated storage.
+SQLite checks alone cannot establish application invariants or provider import
+compatibility. Confirm account, leaderboard and active-room consistency and
+test the supported recovery procedure outside production. Refresh at quiet
+cutover because separate object exports do not share an atomic transaction.
+Preserve every prior rollback point.
