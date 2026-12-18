@@ -1,5 +1,9 @@
 # Native production recovery point — operator runbook
-**Status: utility tested with synthetic exports; real export NOT yet run.**
+**Blocked on December 18, 2026.** Production inventory succeeded, but the
+first database export returned HTTP 403 with each of two independent
+read-only scopes. No verified archive exists from those attempts. The
+temporary credentials were revoked. Do not repeat the same credential flow
+until the authorization requirement is resolved.
 This is separate from the software rollback branches and deployment IDs. It does
 not deploy a Worker, write a database, trigger system-reset, or access dev
 training feedback.
@@ -11,9 +15,15 @@ https://developers.cloudflare.com/api/durable-objects/namespaces/objects/methods
 
 ## Prerequisites
 - Run on a trusted device with encrypted storage, Python 3 and OpenSSL 3.
-- Create a short-lived API token scoped to the GoStop Cloudflare account, with
-  Workers Metadata Read-Only (accepted by both listing and export endpoints).
-  Do not use a global API key. Do not send the token in chat or commit it.
+- Resolve authorization first. The [REST reference](https://developers.cloudflare.com/api/durable-objects/namespaces/methods/export/)
+  lists Workers Metadata Read-Only and Workers Scripts Read. Both failed at
+  export after successful listing. The [SQLite export guide](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#export-a-sqlite-database)
+  requires at least Editor access to the implementing Worker. Ask Cloudflare
+  to distinguish the caller's role from the token scope. This is a possible
+  explanation, not a confirmed diagnosis. Do not grant edit rights, change
+  the subscription or deploy a Worker as part of this runbook.
+- Once a supported read-only path is confirmed, use a short-lived token scoped
+  to the GoStop account. Never send it in chat, commit it or use a global key.
 - Choose an independently controlled encrypted destination and keep the private
   key and its passphrase separately backed up. Never upload raw DB exports.
 - Run during a quiet period, then perform a separate cutover-time refresh.
@@ -21,7 +31,27 @@ https://developers.cloudflare.com/api/durable-objects/namespaces/objects/methods
   cross-object consistency. If absolute consistency is needed, coordinate an
   explicitly authorized maintenance window. Existing live traffic is unchanged.
 
-## Operator steps (Mac, with Homebrew)
+## Alternatives and limits
+
+- [Cloudflare CLI](https://developers.cloudflare.com/api/tooling/durable-objects/export/)
+  supports `cf durable-objects export` by namespace and object ID with a
+  timestamp or bookmark. It does not wake the object. Cold storage can lag.
+  The output is a plaintext SQLite file with bookmark information reported
+  separately. The verifier below requires native ZIPs. Do not assume CLI
+  authorization or feed a flattened file to the ZIP verifier. A CLI workflow
+  needs encrypted, unsynced staging, manifest and bookmark capture, independent
+  verification, and cleanup. Avoid the default working-directory output.
+- [Point-in-time recovery](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#point-in-time-recovery-api)
+  covers SQL and KV data per SQLite object for 30 days. Scheduling a restore
+  changes storage on restart. It is unavailable in local development and
+  supplies no independent archive. Never schedule production recovery as a test.
+- The in-app snapshot writer captures account entries and referenced rooms.
+  Reusing a BackupStore slot can delete its prior snapshot. Do not write,
+  promote, or reset slots during backup investigation.
+- A synthetic encrypted test recovered a WAL-only row for each of the four
+  classes on December 18. It did not exercise provider import or live data.
+
+## Operator steps after authorization is resolved (Mac, with Homebrew)
 Run from a checkout of the release preparation branch, not production main.
 If OpenSSL 3 is not installed, install it with `brew install openssl@3`.
 Choose a private local directory outside the checkout; for example:
