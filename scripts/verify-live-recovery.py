@@ -40,9 +40,9 @@ def check_database(data, root):
         except sqlite3.Error:
             raise BackupError("SQLite integrity check failed") from None
 
-def verify_tar(stream, root):
+def verify_tar(stream, root, *, require_invites=False):
     found = {}
-    counts = {cls: 0 for cls in exporter.CLASSES}
+    counts = {cls: 0 for cls in exporter.V1_CLASSES}
     manifest = None
     with tarfile.open(fileobj=stream, mode="r|") as archive:
         for item in archive:
@@ -59,10 +59,18 @@ def verify_tar(stream, root):
             check_database(data, root)
             counts[parts[0]] += 1
             found[item.name] = {"path": item.name, "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data), "bookmark": bookmark}
-    if not isinstance(manifest, dict) or manifest.get("schema") != "gostop-live-native-export/v1" or manifest.get("worker") != exporter.WORKER or manifest.get("account") != exporter.ACCOUNT:
+    if not isinstance(manifest, dict) or manifest.get("worker") != exporter.WORKER or manifest.get("account") != exporter.ACCOUNT:
         raise BackupError("Invalid backup manifest")
+    schema = manifest.get("schema")
+    if schema == "gostop-live-native-export/v2" and manifest.get("invite_worker") == exporter.INVITE_WORKER:
+        expected = exporter.V1_CLASSES
+    elif schema == "gostop-live-native-export/v1" and not require_invites and not counts[exporter.INVITE_CLASS] and "invite_worker" not in manifest:
+        expected = exporter.CLASSES
+        del counts[exporter.INVITE_CLASS]
+    else:
+        raise BackupError("Invalid or incomplete backup scope")
     ns = manifest.get("namespaces")
-    if not isinstance(ns, dict) or set(ns) != exporter.CLASSES or ns["AccountStore"] != exporter.ACCOUNT_NAMESPACE or any(not isinstance(x, str) or not exporter.HEX32.fullmatch(x) for x in ns.values()):
+    if not isinstance(ns, dict) or set(ns) != expected or ns["AccountStore"] != exporter.ACCOUNT_NAMESPACE or any(not isinstance(x, str) or not exporter.HEX32.fullmatch(x) for x in ns.values()) or len(set(ns.values())) != len(ns):
         raise BackupError("Incorrect namespace manifest")
     objects = manifest.get("objects")
     if not isinstance(objects, list) or len(objects) != len(found) or any(not isinstance(obj, dict) or found.get(obj.get("path")) != obj for obj in objects) or len({obj["path"] for obj in objects}) != len(found):
@@ -71,14 +79,14 @@ def verify_tar(stream, root):
         raise BackupError("Missing expected live account data")
     return {"counts": counts, "requested_timestamp": manifest.get("requested_timestamp")}
 
-def verify_encrypted(archive, cert, key, root, openssl="openssl"):
+def verify_encrypted(archive, cert, key, root, openssl="openssl", *, require_invites=False):
     archive, cert, key, root = map(lambda p: Path(p).expanduser().resolve(strict=True), (archive, cert, key, root))
     if not root.is_dir() or root == Path(__file__).resolve().parent.parent or Path(__file__).resolve().parent.parent in root.parents:
         raise BackupError("Use a private, encrypted working directory outside the repository")
     os.umask(0o077)
     proc = subprocess.Popen([openssl, "cms", "-decrypt", "-binary", "-inform", "DER", "-in", str(archive), "-recip", str(cert), "-inkey", str(key)], stdout=subprocess.PIPE)
     try:
-        report = verify_tar(proc.stdout, root)
+        report = verify_tar(proc.stdout, root, require_invites=require_invites)
         while proc.stdout.read(65536):
             pass
         if proc.wait() != 0:
@@ -102,9 +110,10 @@ def main():
     p.add_argument("--private-key", required=True)
     p.add_argument("--encrypted-workdir", required=True, help="Local private directory on an encrypted volume, not synced to cloud")
     p.add_argument("--openssl", default="openssl")
+    p.add_argument("--require-invites", action="store_true", help="Require the V1 invitation namespace in addition to the authority.")
     args = p.parse_args()
     try:
-        result = verify_encrypted(args.archive, args.recipient, args.private_key, args.encrypted_workdir, args.openssl)
+        result = verify_encrypted(args.archive, args.recipient, args.private_key, args.encrypted_workdir, args.openssl, require_invites=args.require_invites)
     except (BackupError, OSError, ValueError, tarfile.TarError, zipfile.BadZipFile, TypeError, KeyError) as e:
         print("Verification failed:", e if isinstance(e, BackupError) else type(e).__name__)
         raise SystemExit(1) from None

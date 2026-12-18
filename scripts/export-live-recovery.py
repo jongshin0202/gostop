@@ -20,6 +20,9 @@ import zipfile
 ACCOUNT = "ceb7f77b8b96dc027aa33486dba890f4"
 WORKER = "gostop-authority"
 CLASSES = {"AccountStore", "GameRoom", "Lobby", "BackupStore"}
+INVITE_WORKER = "gostop-offline-invites"
+INVITE_CLASS = "OfflineInviteStore"
+V1_CLASSES = CLASSES | {INVITE_CLASS}
 ACCOUNT_NAMESPACE = "cd15ba10cd8f41fe99b2018677bb61f0"
 ACCOUNT_OBJECT = "15f67f99c2f9e7d2fec9350e9b7175311b91a08785870ef0e3573837441b0202"
 HEX32 = re.compile(r"[0-9a-f]{32}")
@@ -57,16 +60,17 @@ class Api:
             raise BackupError("Invalid API listing")
         return data["result"], data.get("result_info") or {}
 
-def namespaces(api):
+def namespaces(api, *, require_invites=False):
     found = {}
     page = 1
     while True:
         rows, info = api.page(page=page, per_page=100)
         for row in rows:
-            if row.get("script") != WORKER:
+            if row.get("script") not in (WORKER, INVITE_WORKER):
                 continue
             cls, ns = row.get("class"), row.get("id")
-            if cls not in CLASSES or cls in found or not isinstance(ns, str) or not HEX32.fullmatch(ns) or row.get("use_sqlite") is not True:
+            allowed = CLASSES if row["script"] == WORKER else {INVITE_CLASS}
+            if cls not in allowed or cls in found or ns in found.values() or not isinstance(ns, str) or not HEX32.fullmatch(ns) or row.get("use_sqlite") is not True:
                 raise BackupError("Unexpected or ambiguous production namespace")
             found[cls] = ns
         total = info.get("total_pages")
@@ -77,7 +81,8 @@ def namespaces(api):
         page += 1
         if page > 10000:
             raise BackupError("Namespace pagination limit")
-    if set(found) != CLASSES or found["AccountStore"] != ACCOUNT_NAMESPACE:
+    expected = V1_CLASSES if require_invites or INVITE_CLASS in found else CLASSES
+    if set(found) != expected or found["AccountStore"] != ACCOUNT_NAMESPACE:
         raise BackupError("Live production namespace identity mismatch")
     return found
 
@@ -138,11 +143,13 @@ def add_bytes(tar, name, data):
     item.mode = 0o600
     tar.addfile(item, io.BytesIO(data))
 
-def export_archive(api, tar, timestamp):
-    mapping = namespaces(api)
+def export_archive(api, tar, timestamp, *, require_invites=False):
+    mapping = namespaces(api, require_invites=require_invites)
     objects = inventory(api, mapping)
     manifest = {"schema": "gostop-live-native-export/v1", "worker": WORKER, "account": ACCOUNT,
                 "requested_timestamp": timestamp, "namespaces": mapping, "objects": [], "counts": {k: len(v) for k, v in objects.items()}}
+    if INVITE_CLASS in mapping:
+        manifest.update(schema="gostop-live-native-export/v2", invite_worker=INVITE_WORKER)
     for cls, ids in objects.items():
         for oid in ids:
             data = api.get(f"/{mapping[cls]}/export", durable_object_id=oid, timestamp=timestamp)
@@ -151,12 +158,12 @@ def export_archive(api, tar, timestamp):
             add_bytes(tar, name, data)
             manifest["objects"].append({"path": name, "bookmark": bookmark, "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)})
         print(f"{cls}: {len(ids)} exports validated", flush=True)
-    if namespaces(api) != mapping or inventory(api, mapping) != objects:
+    if namespaces(api, require_invites=require_invites) != mapping or inventory(api, mapping) != objects:
         raise BackupError("Object inventory changed; retry during quiet period")
     add_bytes(tar, "manifest.json", json.dumps(manifest, indent=2).encode())
     return manifest["counts"]
 
-def run(api, output, recipient, timestamp, openssl="openssl"):
+def run(api, output, recipient, timestamp, openssl="openssl", *, require_invites=False):
     recipient = Path(recipient).expanduser().resolve(strict=True)
     if not recipient.is_file():
         raise BackupError("Use your own public encryption certificate")
@@ -175,7 +182,7 @@ def run(api, output, recipient, timestamp, openssl="openssl"):
             process = subprocess.Popen([openssl, "cms", "-encrypt", "-binary", "-stream", "-aes-256-gcm", "-outform", "DER", str(recipient)], stdin=subprocess.PIPE, stdout=target)
             try:
                 with tarfile.open(fileobj=process.stdin, mode="w|") as tar:
-                    counts = export_archive(api, tar, timestamp)
+                    counts = export_archive(api, tar, timestamp, require_invites=require_invites)
                 process.stdin.close()
                 if process.wait() != 0:
                     raise BackupError("Encryption failed")
@@ -202,12 +209,13 @@ def main():
     parser.add_argument("--recipient", required=True, help="Path to your public PEM encryption certificate")
     parser.add_argument("--output", required=True, help="New .tar.cms path, outside repository")
     parser.add_argument("--openssl", default="openssl", help="OpenSSL 3 executable")
+    parser.add_argument("--require-invites", action="store_true", help="Fail if the V1 invitation store is missing. Use after V1 provisioning.")
     args = parser.parse_args()
     token = getpass.getpass("Cloudflare read-only API token (not echoed): ")
     if not token:
         raise BackupError("Empty token")
     timestamp = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=5)).isoformat(timespec="seconds").replace("+00:00", "Z")
-    counts = run(Api(token), args.output, args.recipient, timestamp, args.openssl)
+    counts = run(Api(token), args.output, args.recipient, timestamp, args.openssl, require_invites=args.require_invites)
     print("Encrypted archive created; counts:", json.dumps(counts))
     print("Requested UTC timestamp:", timestamp)
     print("A decrypt-and-restore drill in isolation is still required.")

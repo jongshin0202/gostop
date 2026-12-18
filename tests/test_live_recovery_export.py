@@ -55,6 +55,41 @@ class FakeApi:
         return self.data
 
 class BackupTests(unittest.TestCase):
+    def test_v1_archive_discovers_invites_and_excludes_dev(self):
+        class WithInvites(FakeApi):
+            def page(self, suffix="", **query):
+                if suffix == "/"+"9"*32+"/objects":
+                    return [{"id":"8"*64,"hasStoredData":True}], {}
+                rows, info = super().page(suffix, **query)
+                if not suffix:
+                    for worker, char in [(b.INVITE_WORKER, "9"), (b.INVITE_WORKER+"-dev", "8")]:
+                        rows.append({"script":worker, "class":b.INVITE_CLASS, "id":char*32, "use_sqlite":True})
+                return rows, info
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=buf,mode="w") as tar:
+            counts = b.export_archive(WithInvites(),tar,STAMP)
+        self.assertEqual(counts[b.INVITE_CLASS], 1)
+        with tempfile.TemporaryDirectory() as d:
+            buf.seek(0)
+            self.assertEqual(v.verify_tar(buf, d, require_invites=True)["counts"], counts)
+
+    def test_post_launch_guard_rejects_pre_launch_scope(self):
+        with self.assertRaises(b.BackupError):
+            b.namespaces(FakeApi(), require_invites=True)
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=buf, mode="w") as tar:
+            b.export_archive(FakeApi(), tar, STAMP)
+        with tempfile.TemporaryDirectory() as d:
+            buf.seek(0)
+            with self.assertRaises(v.BackupError):
+                v.verify_tar(buf, d, require_invites=True)
+
+    def test_namespace_alias_rejected(self):
+        api = FakeApi()
+        api.mapping["Lobby"] = api.mapping["GameRoom"]
+        with self.assertRaises(b.BackupError):
+            b.namespaces(api)
+
     def test_complete_archive(self):
         buf = io.BytesIO()
         with tarfile.open(fileobj=buf,mode="w") as tar:
