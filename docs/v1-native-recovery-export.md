@@ -74,3 +74,16 @@ is deleted on handled failure. If forcibly terminated, delete any .partial file.
   procedure; current matches and newer player changes must be accounted for.
 - Keep the archive and decryption key protected, restrict access, set a
   retention/purge schedule, and avoid public GitHub artifacts or chat uploads.
+
+## Local operator helper (December 18)
+
+The Mac helper `bash scripts/run-live-recovery-mac.sh` creates or reuses the
+operator's passphrase-protected local encryption key, prompts for the scoped
+read-only API token, exports and encrypts, and runs `verify-live-recovery.py`.
+The verifier checks decryption authentication, ZIP integrity, every manifest
+hash, object inventory and SQLite integrity including exported WAL. It creates
+temporary SQLite files only on the operator's encrypted local volume; no
+player records are printed. This still does not prove Cloudflare import/restore.
+The owner selected the private GoStop Live! recovery folder in Google Drive for
+**encrypted archives only**. Keep the private key/passphrase and token outside
+Drive. The toolkit is not a backup; actual export and restore drill remain open.

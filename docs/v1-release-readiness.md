@@ -131,3 +131,14 @@ exported. Actual provider API authorization, secure operator-controlled key and
 destination, export and isolated restore drill remain release gates. No live
 configuration or data modified. Timestamp exports across objects are not atomic;
 refresh and validate during an approved quiet cutover window.
+
+## December 18 — owner decisions and backup qualification
+
+Owner approved launch eligibility of ages 13+ (children's privacy review, not a
+real-money gambling restriction) and private Google Drive storage for encrypted
+production backups. Folder ownership and private permissions verified. Current
+software rollback references are saved there. Actual live database export is
+not yet created. Added local archive verification, SQLite integrity checks,
+Mac helper and eight passing synthetic tests; isolated actual restore remains
+required. Latest prior CI run 50223393556 passed. Privacy review includes 13+
+wording; not a verified legal compliance determination or an age gate.

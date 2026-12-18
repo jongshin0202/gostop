@@ -13,6 +13,9 @@ from unittest.mock import patch
 spec = importlib.util.spec_from_file_location("backup", Path(__file__).resolve().parents[1] / "scripts/export-live-recovery.py")
 b = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(b)
+vspec = importlib.util.spec_from_file_location("verify", Path(__file__).resolve().parents[1] / "scripts/verify-live-recovery.py")
+v = importlib.util.module_from_spec(vspec)
+vspec.loader.exec_module(v)
 STAMP = "2026-12-17T12:00:00Z"
 MARK = "00000001-00000002-00000003-" + "4" * 32
 def fake_zip(incomplete=False):
@@ -76,11 +79,38 @@ class BackupTests(unittest.TestCase):
                                             "DER", "-in", str(out), "-recip", str(cert), "-inkey", str(key)])
             with tarfile.open(fileobj=io.BytesIO(data)) as tar:
                 self.assertEqual(json.load(tar.extractfile("manifest.json"))["counts"], counts)
+            report = v.verify_encrypted(out, cert, key, d)
+            self.assertEqual(report["counts"], counts)
+            self.assertEqual(report["requested_timestamp"], STAMP)
+            self.assertEqual(len(report["encrypted_sha256"]),64)
+            corrupted = d / "corrupt.tar.cms"
+            broken = bytearray(out.read_bytes()); broken[len(broken)//2] ^= 0xff
+            corrupted.write_bytes(broken)
+            with self.assertRaises((v.BackupError, tarfile.TarError, zipfile.BadZipFile, ValueError)):
+                v.verify_encrypted(corrupted, cert, key, d)
             bad = d / "bad.tar.cms"
             with self.assertRaises(b.BackupError):
                 b.run(FakeApi(True), bad, cert, STAMP)
             self.assertFalse(bad.exists())
             self.assertFalse(bad.with_name(bad.name + ".partial").exists())
+
+    def test_verifier_rejects_missing_manifest(self):
+        with tempfile.TemporaryDirectory() as d:
+            buf = io.BytesIO()
+            with tarfile.open(fileobj=buf, mode="w") as t:
+                b.add_bytes(t, f"AccountStore/{b.ACCOUNT_OBJECT}.zip", fake_zip())
+            buf.seek(0)
+            with self.assertRaises(v.BackupError):
+                v.verify_tar(buf, d)
+
+    def test_verifier_rejects_corrupt_sqlite(self):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("main.sqlite", b"SQLite format 3\x00" + b"bad"*100)
+            z.writestr("BOOKMARK.txt", MARK)
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(v.BackupError):
+                v.check_database(buf.getvalue(), d)
 
     def test_incomplete_rejected(self):
         with self.assertRaises(b.BackupError):
@@ -104,3 +134,4 @@ class BackupTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
