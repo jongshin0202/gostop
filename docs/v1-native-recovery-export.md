@@ -1,0 +1,76 @@
+# Native production recovery point — operator runbook
+**Status: utility tested with synthetic exports; real export NOT yet run.**
+This is separate from the software rollback branches and deployment IDs. It does
+not deploy a Worker, write a database, trigger system-reset, or access dev
+training feedback.
+
+Cloudflare documents a read-only SQLite Durable Object export:
+https://developers.cloudflare.com/api/durable-objects/namespaces/methods/export/
+and cursor-based object listing:
+https://developers.cloudflare.com/api/durable-objects/namespaces/objects/methods/list/
+
+## Prerequisites
+- Run on a trusted device with encrypted storage, Python 3 and OpenSSL 3.
+- Create a short-lived API token scoped to the GoStop Cloudflare account, with
+  Workers Metadata Read-Only (accepted by both listing and export endpoints).
+  Do not use a global API key. Do not send the token in chat or commit it.
+- Choose an independently controlled encrypted destination and keep the private
+  key and its passphrase separately backed up. Never upload raw DB exports.
+- Run during a quiet period, then perform a separate cutover-time refresh.
+  A common timestamp is not a distributed transaction or guarantee of
+  cross-object consistency. If absolute consistency is needed, coordinate an
+  explicitly authorized maintenance window. Existing live traffic is unchanged.
+
+## Operator steps (Mac, with Homebrew)
+Run from a checkout of the release preparation branch, not production main.
+If OpenSSL 3 is not installed, install it with `brew install openssl@3`.
+Choose a private local directory outside the checkout; for example:
+
+```sh
+umask 077
+mkdir -p "$HOME/GoStopRecovery"
+OPENSSL="$(brew --prefix openssl@3)/bin/openssl"
+"$OPENSSL" req -x509 -newkey rsa:3072 -sha256 -days 365 \
+  -subj '/CN=GoStop Recovery' \
+  -keyout "$HOME/GoStopRecovery/recovery-private.pem" \
+  -out "$HOME/GoStopRecovery/recovery-public.pem"
+```
+
+Choose a strong passphrase when prompted; do not share it. Do not overwrite
+an existing key. Back it up separately from the archive; certificate expiration
+does not extinguish the need to retain the decryption key.
+
+```sh
+python3 scripts/export-live-recovery.py \
+  --openssl "$OPENSSL" \
+  --recipient "$HOME/GoStopRecovery/recovery-public.pem" \
+  --output "$HOME/GoStopRecovery/pre-v1-$(date +%Y%m%d-%H%M%S).tar.cms"
+```
+
+Enter the read-only Cloudflare token at the hidden prompt. The utility verifies
+the known production AccountStore namespace/object, enumerates all four live
+SQLite classes (AccountStore, BackupStore, GameRoom, Lobby), excludes development
+namespaces, requests a UTC timestamp five minutes in the past, verifies ZIP CRC,
+SQLite header and bookmark, encrypts the tar stream with OpenSSL CMS AES-256-GCM,
+and rejects incomplete export, changed inventory, unexpected namespace, duplicate
+object and encryption failure. No plaintext SQLite file is written by the tool.
+Only the manifest inside the encrypted archive contains object IDs and hashes.
+The output lists counts and timestamp, not player records. A partial archive
+is deleted on handled failure. If forcibly terminated, delete any .partial file.
+
+## Verify before relying on the recovery point
+- Confirm the encrypted archive exists and record its SHA-256 hash and export
+  timestamp in the private operational log. Revoke the API token after use.
+- On an isolated, encrypted test machine, decrypt the exact archive using
+  OpenSSL CMS with the matching certificate and private key. Verify manifest
+  SHA-256 for each original ZIP. Unpack each SQLite database and its WAL
+  side-by-side and run SQLite integrity checks without printing records. Validate
+  account/leaderboard/room cross-store invariants and rehearse restoration into
+  an isolated environment, not the live binding. This provider-native export
+  has not yet been tested against actual Cloudflare responses or imported into
+  a live Durable Object. No automatic production restore is implemented here.
+- Do not overwrite live state with the export. Provider PITR/restore and
+  cross-store application recovery require a distinct, approved restoration
+  procedure; current matches and newer player changes must be accounted for.
+- Keep the archive and decryption key protected, restrict access, set a
+  retention/purge schedule, and avoid public GitHub artifacts or chat uploads.

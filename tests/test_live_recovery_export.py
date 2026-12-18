@@ -1,0 +1,106 @@
+import importlib.util
+import io
+import json
+from pathlib import Path
+import sqlite3
+import subprocess
+import tarfile
+import tempfile
+import unittest
+import zipfile
+from unittest.mock import patch
+
+spec = importlib.util.spec_from_file_location("backup", Path(__file__).resolve().parents[1] / "scripts/export-live-recovery.py")
+b = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(b)
+STAMP = "2026-12-17T12:00:00Z"
+MARK = "00000001-00000002-00000003-" + "4" * 32
+def fake_zip(incomplete=False):
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / "test.sqlite"
+        with sqlite3.connect(p) as c:
+            c.execute("CREATE TABLE fake (value text)")
+            c.execute("INSERT INTO fake VALUES ('synthetic only')")
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.write(p, "main.sqlite")
+            z.writestr("BOOKMARK.txt", MARK)
+            if incomplete:
+                z.writestr("INCOMPLETE.txt", "bad")
+        return buf.getvalue()
+
+class FakeApi:
+    def __init__(self, incomplete=False):
+        self.mapping = {c: str(i)*32 for i,c in enumerate(sorted(b.CLASSES),1)}
+        self.mapping["AccountStore"] = b.ACCOUNT_NAMESPACE
+        self.data = fake_zip(incomplete)
+        self.passes = 0
+    def page(self, suffix="", **query):
+        if not suffix:
+            return ([{"script": b.WORKER, "class": c, "id": n, "use_sqlite": True} for c,n in self.mapping.items()] +
+                    [{"script": "gostop-authority-dev", "class": "AccountStore", "id": "f"*32, "use_sqlite": True}], {"total_pages": 1})
+        if suffix.startswith("/"+b.ACCOUNT_NAMESPACE):
+            return [{"id": b.ACCOUNT_OBJECT, "hasStoredData": True}], {}
+        if suffix.startswith("/"+self.mapping["GameRoom"]):
+            if not query.get("cursor"):
+                return [{"id": "a"*64, "hasStoredData": True}], {"cursor": "next"}
+            return [{"id": "b"*64, "hasStoredData": True},{"id":"c"*64,"hasStoredData":False}], {}
+        return [], {}
+    def get(self, suffix="", **query):
+        assert query["timestamp"] == STAMP
+        assert suffix.endswith("/export")
+        return self.data
+
+class BackupTests(unittest.TestCase):
+    def test_complete_archive(self):
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=buf,mode="w") as tar:
+            counts = b.export_archive(FakeApi(),tar,STAMP)
+        self.assertEqual(counts, {"AccountStore":1,"GameRoom":2,"Lobby":0,"BackupStore":0})
+        with tarfile.open(fileobj=io.BytesIO(buf.getvalue()),mode="r") as tar:
+            manifest = json.load(tar.extractfile("manifest.json"))
+            self.assertEqual(len(manifest["objects"]),3)
+            for obj in manifest["objects"]:
+                self.assertEqual(b.verify_zip(tar.extractfile(obj["path"]).read()),MARK)
+    def test_encrypted_archive_and_failure_cleanup(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            key, cert = d / "synthetic.key", d / "synthetic.pem"
+            subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                            "-subj", "/CN=synthetic", "-keyout", str(key),
+                            "-out", str(cert), "-days", "1"], check=True,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            out = d / "backup.tar.cms"
+            counts = b.run(FakeApi(), out, cert, STAMP)
+            data = subprocess.check_output(["openssl", "cms", "-decrypt", "-binary", "-inform",
+                                            "DER", "-in", str(out), "-recip", str(cert), "-inkey", str(key)])
+            with tarfile.open(fileobj=io.BytesIO(data)) as tar:
+                self.assertEqual(json.load(tar.extractfile("manifest.json"))["counts"], counts)
+            bad = d / "bad.tar.cms"
+            with self.assertRaises(b.BackupError):
+                b.run(FakeApi(True), bad, cert, STAMP)
+            self.assertFalse(bad.exists())
+            self.assertFalse(bad.with_name(bad.name + ".partial").exists())
+
+    def test_incomplete_rejected(self):
+        with self.assertRaises(b.BackupError):
+            b.verify_zip(fake_zip(True))
+    def test_bad_namespace_rejected(self):
+        api = FakeApi()
+        api.mapping["AccountStore"] = "e"*32
+        with self.assertRaises(b.BackupError):
+            b.namespaces(api)
+    def test_corrupt_zip_rejected(self):
+        with self.assertRaises(b.BackupError):
+            b.verify_zip(b"not a zip")
+    def test_inventory_change_rejected(self):
+        api = FakeApi()
+        first = b.inventory(api,api.mapping)
+        second = dict(first, Lobby=["d"*64])
+        with patch.object(b,"inventory",side_effect=[first,second]):
+            with tarfile.open(fileobj=io.BytesIO(),mode="w") as tar:
+                with self.assertRaises(b.BackupError):
+                    b.export_archive(api,tar,STAMP)
+
+if __name__ == "__main__":
+    unittest.main()
