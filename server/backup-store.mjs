@@ -1,3 +1,5 @@
+import {commitCleanup,deletionPlan,readRows,requireCleanup} from './account-deletion.mjs';
+import {fingerprintSnapshot} from './snapshot-fingerprint.mjs';
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json','cache-control':'no-store'}});
 const clone=value=>value==null?value:JSON.parse(JSON.stringify(value));
 const validSlot=value=>value==='primary'||value==='safety';
@@ -49,13 +51,53 @@ export class BackupStore{
   async status(){return {primary:await this.metadata('primary'),safety:await this.metadata('safety')};}
   async purgeAccount(accountId){
     const id=String(accountId||'').trim();if(!id)throw Object.assign(new Error('Account ID is required.'),{status:400,code:'ACCOUNT_REQUIRED'});
-    const pointers=[await this.pointer('primary'),await this.pointer('safety')].filter(Boolean),updated=[];
-    for(const snapshotId of [...new Set(pointers)]){
-      const rows=await this.storage.list({prefix:`snapshot:${snapshotId}:`});let removed=0;
-      for(const [key,item] of rows){const hay=`${item?.key||''}\n${JSON.stringify(item?.value??item?.room??null)}`;if(hay.includes(id)){await this.storage.delete(key);removed++;}}
-      const meta=await this.metadataById(snapshotId);if(meta&&removed){const accountRows=await this.storage.list({prefix:`snapshot:${snapshotId}:account:`}),roomRows=await this.storage.list({prefix:`snapshot:${snapshotId}:room:`});meta.accountEntries=accountRows.size;meta.rooms=roomRows.size;meta.fingerprint='';meta.redactedAt=this.now();await this.storage.put(`snapshotMeta:${snapshotId}`,meta);updated.push({snapshotId,removed});}
+    const before=await readRows(this.storage),after=new Map(before),updated=[];
+    const groups=new Map();
+    for(const [key,item] of before){
+      if(!key.startsWith('snapshot:') && !key.startsWith('snapshotMeta:'))continue;
+      const [,snapshotId,kind]=key.split(':');
+      requireCleanup(snapshotId);
+      if(!groups.has(snapshotId))groups.set(snapshotId,{account:[],room:[]});
+      if(key.startsWith('snapshotMeta:'))continue;
+      requireCleanup(kind==='account' ? typeof item?.key==='string' && Object.hasOwn(item,'value')
+        : kind==='room' && item?.roomCode && Object.hasOwn(item,'room'));
+      groups.get(snapshotId)[kind].push([key,item]);
     }
-    return {ok:true,updated};
+    for(const slot of ['primary','safety']){
+      const pointer=before.get('pointer:'+slot);
+      if(pointer)requireCleanup(before.get('snapshotMeta:'+pointer)?.slot===slot);
+    }
+    // Include unreferenced rows from interrupted writes, without promoting,
+    // replacing or deleting a rollback point. Validate both slots before commit.
+    for(const [snapshotId,group] of groups){
+      const metaKey='snapshotMeta:'+snapshotId,meta=before.get(metaKey);
+      const accountEntries=group.account.map(([,item])=>item),rooms=group.room.map(([,item])=>item);
+      const rows=new Map(accountEntries.map(({key,value})=>[key,value]));
+      requireCleanup(rows.size===accountEntries.length && new Set(rooms.map(r=>r.roomCode)).size===rooms.length);
+      if(meta){
+        requireCleanup(meta.id===snapshotId && meta.accountEntries===rows.size && meta.rooms===rooms.length);
+        if(meta.fingerprint)requireCleanup(meta.fingerprint===await fingerprintSnapshot(this,{accountEntries,rooms}));
+      }
+      const {retained,codes}=deletionPlan(rows,rooms,id);
+      let removed=0,rewritten=0;
+      for(const [key,item] of group.account){
+        if(!retained.has(item.key)){after.delete(key);removed++;continue;}
+        const value=retained.get(item.key);
+        if(JSON.stringify(value)!==JSON.stringify(item.value)){after.set(key,{key:item.key,value});rewritten++;}
+      }
+      for(const [key,item] of group.room)if(codes.has(item.roomCode)){after.delete(key);removed++;}
+      if(!removed && !rewritten)continue;
+      if(meta){
+        const snapshot={accountEntries:Array.from(retained,([key,value])=>({key,value})),rooms:rooms.filter(r=>!codes.has(r.roomCode))};
+        const count=prefix=>snapshot.accountEntries.filter(row=>row.key.startsWith(prefix)).length;
+        after.set(metaKey,{...meta,accountEntries:retained.size,rooms:snapshot.rooms.length,
+          accountCount:count('account:'),gameCount:count('game:'),sessionCount:count('gameSession:'),
+          fingerprint:await fingerprintSnapshot(this,snapshot),redactedAt:this.now()});
+      }
+      updated.push({snapshotId,removed,rewritten});
+    }
+    await commitCleanup(this.storage,before,after);
+    return {ok:true,purged:true,updated};
   }
   async fetch(request){
     const url=new URL(request.url),path=url.pathname;

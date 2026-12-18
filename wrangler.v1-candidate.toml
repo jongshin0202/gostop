@@ -1,0 +1,58 @@
+# CANDIDATE ONLY: same production Durable Object bindings; no deploy authorized.
+name = "gostop-authority"
+main = "server/release-worker.mjs"
+compatibility_date = "2026-09-01"
+keep_vars = true
+
+[vars]
+INACTIVITY_NUDGE_SECONDS = "180"
+INACTIVITY_NUDGE_PHASE_SECONDS = "60"
+ABANDONMENT_COUNTDOWN_SECONDS = "30"
+PAUSE_DURATION_SECONDS = "180"
+EMAIL_VERIFICATION_REQUIRED = "true"
+EMAIL_VERIFY_BASE_URL = "https://gostoplive.com"
+EMAIL_FROM = "GoStop Live <noreply@gostoplive.com>"
+ALLOWED_ORIGINS = "https://gostoplive.com,https://www.gostoplive.com,https://gostop.vercel.app,https://jongshin0202.github.io"
+ADMIN_ORIGINS = "https://gostop-admin.vercel.app,https://admin.gostoplive.com"
+
+[[durable_objects.bindings]]
+name = "GAME_ROOMS"
+class_name = "GameRoom"
+
+[[durable_objects.bindings]]
+name = "ACCOUNT_STORE"
+class_name = "AccountStore"
+
+[[durable_objects.bindings]]
+name = "LOBBY"
+class_name = "Lobby"
+
+[[durable_objects.bindings]]
+name = "BACKUP_STORE"
+class_name = "BackupStore"
+
+[exports.GameRoom]
+type = "durable-object"
+storage = "sqlite"
+
+[exports.AccountStore]
+type = "durable-object"
+storage = "sqlite"
+
+[exports.Lobby]
+type = "durable-object"
+storage = "sqlite"
+
+[exports.BackupStore]
+type = "durable-object"
+storage = "sqlite"
+
+[dev]
+port = 8787
+
+
+# Private cross-Worker binding to the same production namespace used by push.
+[[durable_objects.bindings]]
+name = "PRODUCTION_INVITES"
+class_name = "OfflineInviteStore"
+script_name = "gostop-offline-invites"

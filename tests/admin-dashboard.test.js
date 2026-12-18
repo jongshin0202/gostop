@@ -21,7 +21,7 @@ const storeAt=(iso='2026-09-18T15:00:00.000Z')=>new AccountStore({storage:new Me
 const storeWithBackup=(iso='2026-09-20T07:00:00.000Z')=>{
   const backup=new BackupStore({storage:new MemoryStorage()},{},{cryptoApi:webcrypto,now:()=>iso});
   const binding={idFromName:name=>name,get:()=>({fetch:request=>backup.fetch(request)})};
-  const env={ADMIN_TOKEN:'test-admin-token',BACKUP_STORE:binding};
+  const env={ADMIN_TOKEN:'test-admin-token',BACKUP_STORE:binding,LOBBY:{idFromName:key=>key,get:()=>({fetch:async()=>Response.json({ok:true})})}};
   return {store:new AccountStore({storage:new MemoryStorage()},env,{cryptoApi:webcrypto,now:()=>iso}),backup};
 };
 
@@ -112,9 +112,9 @@ test('deleting a player removes ID-linked records and purges restore points',asy
   const {store,backup}=storeWithBackup(),a=await register(store,'delete-me@example.com','DeleteMe'),b=await register(store,'keep-me@example.com','KeepMe'),id=a.account.id;
   await store.fetch(request('/internal/game/settle',{method:'POST',body:{gameId:'delete-player-game',mode:'online',winnerPlayerId:'a',participants:[{accountId:id,playerId:'a',nickname:'DeleteMe',won:true,walletDelta:7,coinsWon:7},{accountId:b.account.id,playerId:'b',nickname:'KeepMe',won:false,walletDelta:-7,coinsWon:0}]}}));
   const snapshotEntries=[...(await store.storage.list()).entries()].map(([key,value])=>({key,value}));
-  await backup.fetch(new Request('https://backup/snapshot/write',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({slot:'primary',snapshot:{accountEntries:snapshotEntries,rooms:[]},metadata:{fingerprint:'contains-player'}})}));
+  await backup.fetch(new Request('https://backup/snapshot/write',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({slot:'primary',snapshot:{accountEntries:snapshotEntries,rooms:[]},metadata:{}})}));
   const deleted=await (await store.fetch(admin(`/admin/players/${id}/delete`,{method:'POST',body:{confirmPassword:'test-admin-token',reason:'Remove test ID'}}))).json();assert.equal(deleted.ok,true);
-  assert.equal(await store.accountById(id),undefined);assert.ok(await store.accountById(b.account.id));assert.equal(await store.storage.get('game:delete-player-game'),undefined);
+  assert.equal(await store.accountById(id),undefined);assert.ok(await store.accountById(b.account.id));assert.deepEqual((await store.storage.get('game:delete-player-game')).participants.map(p=>p.accountId),[b.account.id]);
   assert.equal((await store.storage.list({prefix:`ledger:${id}:`})).size,0);assert.equal((await store.storage.list({prefix:`connection:${id}:`})).size,0);
   const backupData=await (await backup.fetch(new Request('https://backup/snapshot/primary'))).json();assert.equal(JSON.stringify(backupData.snapshot).includes(id),false);
 });
@@ -180,7 +180,7 @@ test('player detail includes password-confirmed complete account deletion withou
   const start=adminJs.indexOf("else if(kind==='delete-player')"),end=adminJs.indexOf('async function leaderboardAction',start),flow=adminJs.slice(start,end);
   assert.doesNotMatch(flow,/window\.confirm\(|alert\(/);
   assert.match(flow,/await refreshCurrent\(\)/);assert.match(flow,/Account Deleted/);assert.match(flow,/detailDialog'\)\.showModal\(\)/);
-  assert.match(adminApi,/deletePlayerCompletely/);assert.match(adminApi,/purge-account/);assert.match(adminApi,/entryReferencesAccount/);
+  assert.match(adminApi,/deletePlayerCompletely/);assert.match(adminApi,/purge-account/);assert.match(adminApi,/deletionPlan/);
 });
 
 test('admin action Cancel buttons never submit required fields or trigger validation',()=>{
