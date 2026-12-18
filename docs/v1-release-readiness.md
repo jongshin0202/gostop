@@ -162,3 +162,20 @@ compatibility. Confirm account, leaderboard and active-room consistency and
 test the supported recovery procedure outside production. Refresh at quiet
 cutover because separate object exports do not share an atomic transaction.
 Preserve every prior rollback point.
+
+### December 18 — production export blocked
+
+The production namespace and stored-object inventory checks succeeded. Separate
+account-scoped attempts with Workers Metadata Read-Only and Workers Scripts
+Read each returned HTTP 403 on the beta Durable Object SQLite export endpoint.
+All three temporary tokens were revoked. No verified archive was created or
+uploaded. The replacement local key was unlocked and matched to its certificate.
+No live restore, deployment or database mutation occurred.
+
+Keep the launch gate open. Confirm export availability and read-only
+authorization with Cloudflare before retrying. The denial alone does not
+identify the underlying restriction. After access is resolved, repeat inventory
+before and after export, authenticate the archive, validate hashes, bookmarks,
+UTC timestamp and SQLite/WAL files, rehearse isolated recovery, then verify
+the encrypted Drive copy and owner-only permissions. Do not rely on software
+rollback references as database recovery evidence.
