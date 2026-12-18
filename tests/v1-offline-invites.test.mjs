@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import authority,{OfflineInviteStore} from '../offline-invites/production-worker.mjs';
 const origin='https://gostoplive.com';
 const url='https://push.example';
@@ -130,6 +131,40 @@ test('offline Search Player request button eligibility follows target push subsc
  s.setFriend(false);
  resp=await s.req('/api/invites/eligibility',{method:'POST',body:{targetId:'acct-receiver-123'}});
  assert.equal(resp.status,403,'only verified friends may read offline invite eligibility');
+});
+
+test('candidate enables Workers redirect rejection and only counts accepted encrypted pushes',async t=>{
+ // Node supports this fetch mode even when a dated Worker rejects it before sending.
+ const config=readFileSync(new URL('../offline-invites/wrangler.production-candidate.toml',import.meta.url),'utf8');
+ const top=config.split(/^\s*\[/m,1)[0];
+ const flags=top.match(/^compatibility_flags\s*=\s*(\[[^\n]*\])/m);
+ assert.ok(flags && JSON.parse(flags[1]).includes('fetch_redirect_error'),'Enable fetch_redirect_error on the invitation Worker');
+
+ const s=fixture(),targetId='acct-receiver-123';
+ delete s.db.push; // Use the real encryption and delivery code instead of the fixture stub.
+ const key=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']);
+ const endpoint='https://fcm.googleapis.com/fcm/send/synthetic';
+ const keys={
+  auth:Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString('base64url'),
+  p256dh:Buffer.from(await crypto.subtle.exportKey('raw',key.publicKey)).toString('base64url')
+ };
+ s.data.set('subscriptions:'+targetId,[{endpoint,keys}]);
+ const calls=[];
+ t.mock.method(globalThis,'fetch',async (destination,init)=>{
+  calls.push({destination,mode:init.redirect,signed:new Headers(init.headers).has('authorization'),
+   encrypted:new Headers(init.headers).get('content-encoding')==='aes128gcm' && init.body.byteLength>0});
+  return calls.length===1 ? Response.redirect('https://redirect.invalid/',302) : new Response(null,{status:201});
+ });
+ const send=()=>s.req('/api/invites/request',{method:'POST',body:{targetId}});
+ const rejected=await send();
+ assert.equal(rejected.status,503);
+ assert.equal((await rejected.json()).error,'PUSH_DELIVERY_FAILED');
+ assert.equal(calls.length,1);
+ const accepted=await send();
+ assert.equal(accepted.status,200);
+ assert.equal((await accepted.json()).deliveredDevices,1);
+ assert.equal(calls.length,2);
+ for(const call of calls)assert.deepEqual(call,{destination:endpoint,mode:'error',signed:true,encrypted:true});
 });
 
 test('no phone registration or no accepted Web Push delivery never reports a sent request',async()=>{

@@ -202,3 +202,21 @@ retry for the same account before reset or restore. Never bypass a failed
 fingerprint check. Keep external archives quarantined on recovery until
 subsequent deletions and opt-outs have been reconciled. The independent
 production export and recovery gate remains open.
+
+### December 18 — invitation delivery compatibility
+
+The [deletion revision](https://github.com/jongshin0202/gostop/actions/runs/50268985069)
+passed all 306 browser cases. A separate paired Worker exercise found that
+the September 1 compatibility date rejected the invitation sender's
+`redirect: 'error'` before the request reached the mock gateway.
+
+The invitation candidate now enables `fetch_redirect_error` at the same
+compatibility date. The regression failed before the change and passed
+afterward. Both local Workers ran with the candidate settings. Encrypted
+delivery succeeded on HTTP 201. HTTP 302 produced a failed invitation
+without following the redirect. All 1,064 local Node tests and eight
+synthetic recovery tests passed. No live message was sent.
+
+Before launch, check the new revision's CI and repeat opt-in, opt-out,
+locked-device delivery, opening a request and expiry on protected test
+devices. Confirm redirects remain blocked. No deployment is authorized.
