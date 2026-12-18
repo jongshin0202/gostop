@@ -2,7 +2,7 @@
 
 Public-facing service name requested by owner: GoStop Live! (no invented legal
 company name). Incoming mail to support@gostoplive.com verified December 17, 2026. Identify the actual responsible operator where applicable before
-publication. Confirm the outgoing reply identity before launch.
+publication. Confirm the outgoing reply identity before launch. The owner approved a general audience of ages 13 and older on December 18, 2026. This is an eligibility decision, not a verified age-screening implementation.
 
 ## Draft privacy notice
 
@@ -31,6 +31,8 @@ Card images and certain sounds are loaded from third-party sources, which may
 receive network information such as your device's IP address when requested.
 We use browser storage for session continuity, settings and authentication.
 
+GoStop Live! is intended for people aged 13 and older, and is not intended for children under 13. If you are under 13, do not create an account or provide personal information. If you believe a child under 13 has provided personal information, please contact support@gostoplive.com so the request can be investigated and appropriate action taken.
+
 For access, correction, account deletion or other privacy requests, contact
 support@gostoplive.com. We may need to confirm that you control
 the account before acting. Some records may need to be retained for security,
@@ -39,7 +41,7 @@ must be reviewed and specified rather than promising a period not implemented.
 
 ## Draft terms of play
 
-GoStop Live! is an entertainment game. Coins and rankings are virtual game
+You must be at least 13 years old to use GoStop Live! and meet any applicable local eligibility requirements. GoStop Live! is an entertainment game. Coins and rankings are virtual game
 statistics, have no cash value, and are not redeemable or transferable for money
 through the service. Using the service does not convey ownership of third-party
 card artwork. Play fairly, protect your login credentials, do not impersonate
@@ -49,9 +51,8 @@ incidents. If a match or account has a problem, contact support@gostoplive.com.
 
 ## Before publication
 
-- Verify operating entity/person, contact details, jurisdiction and applicable
-  age/eligibility requirements with the owner; do not invent age cutoff or
-  legal guarantees.
+- Age eligibility is owner-approved (13+). Confirm operating entity/person, applicable jurisdiction and legal notice requirements; do not invent identity or legal guarantees. Verify a procedure for under-13 reports and escalation; the age notice alone is not COPPA compliance. Do not introduce a new age gate without review.
+- References: FTC COPPA FAQs (https://www.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions); Google Play account deletion (https://support.google.com/googleplay/android-developer/answer/13327111); Apple account deletion (https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion/). Platform-specific rating and account-deletion requirements are separate from web eligibility.
 - Incoming forwarding passed. Verify replies use the support alias. Never
   disclose the private forwarding destination.
 - Confirm real production retention, logs, host/vendor privacy terms, backups
