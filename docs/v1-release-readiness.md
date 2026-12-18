@@ -116,3 +116,18 @@ stores. Exercise concurrent requests and deletion with isolated accounts before
 release. The local suite uses simulated storage and delivery. No production
 records were touched. Verify the binding, delivery, deletion and restoration
 using isolated infrastructure before live rollout.
+
+## December 17 — native encrypted recovery export
+
+Software rollback points are pinned for the live web (b4c75a12), admin
+(e335d75b) and authority Worker (dbeb570f-9dcf-4bdb-bd20-c3444cc569c3);
+see PR #311 rollback evidence. A separate read-only provider-native SQLite
+export utility is implemented in `scripts/export-live-recovery.py` with the
+operator runbook `docs/v1-native-recovery-export.md`. Six synthetic tests pass,
+including real AES-256-GCM CMS encryption/decryption of a mock snapshot,
+rejection of bad namespace, corrupt or incomplete exports, inventory drift,
+and cleanup of failed encrypted output. No real live player data has been
+exported. Actual provider API authorization, secure operator-controlled key and
+destination, export and isolated restore drill remain release gates. No live
+configuration or data modified. Timestamp exports across objects are not atomic;
+refresh and validate during an approved quiet cutover window.
