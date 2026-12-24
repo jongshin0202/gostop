@@ -16,6 +16,7 @@ class ParityTests(unittest.TestCase):
         auth = tomllib.loads((p.ROOT / p.AUTH_PATH).read_text())
         push = tomllib.loads((p.ROOT / p.INVITE_PATH).read_text())
         changes = [
+            ("authority", ("vars", "ABANDONMENT_TIMEOUT_SECONDS"), "181"),
             ("authority", ("vars", "EMAIL_VERIFICATION_REQUIRED"), "false"),
             ("authority", ("vars", "ALLOWED_ORIGINS"), p.DEV_WEB),
             ("authority", ("exports", "GameRoom", "storage"), "kv"),

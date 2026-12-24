@@ -43,7 +43,7 @@ def validate(authority, invites, dev=False):
             "Legacy verification policy changed")
     if dev:
         config.update(EMAIL_FROM="GoStop Live Dev <noreply@gostoplive.com>", EMAIL_VERIFY_BASE_URL=web.split(",")[0])
-    config.update(ALLOWED_ORIGINS=web, ADMIN_ORIGINS=admin)
+    config.update(ALLOWED_ORIGINS=web, ADMIN_ORIGINS=admin, ABANDONMENT_TIMEOUT_SECONDS="180")
     legacy.update(name=AUTH+suffix, main="server/release-worker.mjs", dev={"port":8788 if dev else 8787})
     legacy["durable_objects"]["bindings"].append({
         "name":"PRODUCTION_INVITES","class_name":"OfflineInviteStore","script_name":INVITES+suffix})
@@ -72,6 +72,9 @@ def build(output=None):
     require(dev["name"] == AUTH+"-dev" and dev["exports"] == tomllib.loads(auth)["exports"] and
             dev["durable_objects"] == {"bindings":tomllib.loads(auth)["durable_objects"]["bindings"][:-1]},
             "Interactive development storage differs from release")
+    for key, value in tomllib.loads(auth)["vars"].items():
+        if key.endswith("_SECONDS"):
+            require(dev["vars"].get(key) == value, "Development timer drift: " + key)
     for old, new in [(f'"{AUTH}"', f'"{AUTH}-dev"'), (f'"{INVITES}"', f'"{INVITES}-dev"'),
                      (WEB, DEV_WEB), (ADMIN, DEV_ADMIN), ('port = 8787','port = 8788'),
                      ('"https://gostoplive.com"', '"https://gostop-dev.vercel.app"'),
