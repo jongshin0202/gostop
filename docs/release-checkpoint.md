@@ -25,5 +25,10 @@ implementation active while retaining checkpoints, including during rollback.
 This is supplementary protection. It does not establish an external recovery
 point, authorize publication or replace the independent encrypted backup and
 isolated restore rehearsal. Before use, qualify at actual storage scale against
-Worker memory, transaction and subrequest limits. This implementation holds
-snapshots in memory. If it cannot fit, stop and use a paginated backup design.
+Worker memory, transaction and subrequest limits. The supplemental capture reads 32 entries per page and stops at 1 MiB
+of serialized entries plus rooms. HTTP 413 leaves the existing checkpoint
+in place. The BackupStore still requires enough memory to verify the stored
+snapshots. Use the separate encrypted recovery process for full-scale data.
+The internal capture generation is consumed on commit or invalidated on
+deletion. A failed attempt can leave a single disposable generation marker
+which the next attempt replaces.

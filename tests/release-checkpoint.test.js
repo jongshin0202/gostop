@@ -68,7 +68,9 @@ test('failed refresh rolls back, successful refresh retains current balances and
   const res=await api();
   assert.equal(res.status,503);
   assert.doesNotMatch(await res.text(),/synthetic private/);
-  assert.deepEqual(db.rows,old);
+  const savedRows=new Map(db.rows);
+  savedRows.delete('releaseGeneration');
+  assert.deepEqual(savedRows,old);
   db.fail=false;
   assert.equal((await api()).status,201);
   const saved=await backup.releaseCheckpoint(db.rows);
@@ -82,8 +84,12 @@ test('deletion updates the checkpoint and rejects a stale capture',async()=>{
   const {api,backup,db}=await fixture();
   assert.equal((await api()).status,201);
   const {metadata,snapshot}=await backup.releaseCheckpoint(db.rows);
-  const generation=db.rows.get('releaseGeneration');
+  const {generation}=await (await backup.fetch(new Request('https://backup/release/begin',{method:'POST'}))).json();
+  assert.ok(generation);
   await backup.purgeAccount('acct-1');
+  const once=structuredClone(db.rows);
+  await backup.purgeAccount('acct-1');
+  assert.deepEqual(db.rows,once);
   await assert.rejects(backup.saveRelease({generation,snapshot,fingerprint:metadata.fingerprint}));
   assert.equal((await backup.releaseCheckpoint(db.rows)).metadata.accountCount,0);
   assert.doesNotMatch(JSON.stringify([...db.rows]),/acct-1/);
@@ -102,6 +108,18 @@ test('active matches, pending deletions, missing room data and changing balances
       }});
     }
     assert.equal((await api()).status,503,cause);
-    assert.equal(db.rows.size,0);
+    assert.deepEqual([...db.rows.keys()],['releaseGeneration']);
   }
+});
+
+test('oversized checkpoint halts before replacing the last verified checkpoint',async()=>{
+  const {api,db,storage}=await fixture();
+  assert.equal((await api()).status,201);
+  const prior=db.rows.get('pointer:release');
+  for(let n=0;n<128;n++)await storage.put('big:'+n,'x'.repeat(8192));
+  const response=await api();
+  assert.equal(response.status,413);
+  assert.equal((await response.json()).error.code,'CHECKPOINT_SIZE_LIMIT');
+  assert.equal(db.rows.get('pointer:release'),prior);
+  assert.equal((await api('GET')).status,200);
 });

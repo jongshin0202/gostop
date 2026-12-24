@@ -68,7 +68,7 @@ export class BackupStore{
   async saveRelease({generation,snapshot,fingerprint}){
     requireCleanup(typeof this.storage.transaction==='function');
     const before=await readRows(this.storage);
-    requireCleanup(generation===(before.get('releaseGeneration')??null));
+    requireCleanup(typeof generation==='string' && generation.length>0 && generation===before.get('releaseGeneration'));
     const prior=await this.releaseCheckpoint(before);
     const {accountEntries,rooms}=snapshot;
     requireCleanup(Array.isArray(accountEntries)&&Array.isArray(rooms)&&
@@ -94,7 +94,7 @@ export class BackupStore{
     }
     after.set('snapshotMeta:'+id,metadata);
     after.set('pointer:release',id);
-    after.set('releaseGeneration',id);
+    after.delete('releaseGeneration');
     await this.releaseCheckpoint(after);
     await commitCleanup(this.storage,before,after);
     const verified=await this.releaseCheckpoint(await readRows(this.storage));
@@ -149,17 +149,22 @@ export class BackupStore{
       updated.push({snapshotId,removed,rewritten});
     }
     // Invalidate any captures started before a deletion, even on an empty store.
-    after.set('releaseGeneration',randomId(this.crypto));
+    after.delete('releaseGeneration');
     await commitCleanup(this.storage,before,after);
     return {ok:true,purged:true,updated};
   }
   async fetch(request){
     const url=new URL(request.url),path=url.pathname;
     try{
+      if(request.method==='POST'&&path==='/release/begin'){
+        const generation=randomId(this.crypto);
+        await this.storage.put('releaseGeneration',generation);
+        return json({ok:true,generation});
+      }
       if(request.method==='GET'&&path==='/release/status'){
         const rows=await readRows(this.storage);
         const saved=await this.releaseCheckpoint(rows);
-        return json({ok:true,generation:rows.get('releaseGeneration')??null,metadata:saved?.metadata??null});
+        return json({ok:true,metadata:saved?.metadata??null});
       }
       if(request.method==='POST'&&path==='/release/save')return json({ok:true,metadata:await this.saveRelease(await request.json())},201);
       if(request.method==='GET'&&path==='/status')return json({ok:true,...await this.status()});

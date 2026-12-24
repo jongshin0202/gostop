@@ -323,8 +323,24 @@ async function writeBackup(store,slot,captured,{resetMode=null,reason=null}={}){
   const result=await backupRequest(store,'/snapshot/write',{method:'POST',body:{slot,snapshot:captured.snapshot,metadata:{fingerprint:captured.fingerprint,resetMode,reason,accountCount:captured.accountCount,gameCount:captured.gameCount,sessionCount:captured.sessionCount}}});return result.metadata;
 }
 async function releaseCapture(store){
-  const rows=await readRows(store.storage);
-  const accountEntries=Array.from(rows,([key,value])=>({key,value:clone(value)}));
+  // Bound this supplemental path before constructing any large JSON payload.
+  const accountEntries=[],encoder=new TextEncoder();
+  let remaining=1024*1024,startAfter;
+  const charge=item=>{
+    remaining-=encoder.encode(JSON.stringify(item)).length+1;
+    if(remaining<0)throw Object.assign(new Error('Checkpoint too large'),{code:'CHECKPOINT_SIZE_LIMIT'});
+  };
+  for(;;){
+    const page=await store.storage.list({limit:32,...(startAfter?{startAfter}:{})});
+    for(const [key,value] of page){
+      requireCleanup(!startAfter||key>startAfter);
+      const entry={key,value};
+      charge(entry);
+      accountEntries.push(entry);
+      startAfter=key;
+    }
+    if(page.size<32)break;
+  }
   for(const {key,value} of accountEntries){
     requireCleanup(!key.startsWith('deletionPending:'));
     if(key.startsWith('roomRegistry:'))requireCleanup(value?.roomCode===key.slice('roomRegistry:'.length)&&/^[A-Z2-9]{14}$/.test(value.roomCode));
@@ -335,6 +351,7 @@ async function releaseCapture(store){
   for(const roomCode of roomCodesFromEntries(accountEntries)){
     const data=await roomSystemRequest(store,roomCode,'/system-snapshot');
     requireCleanup(data?.ok===true && (data.room===null||data.room?.roomCode===roomCode));
+    charge({roomCode,room:data.room});
     rooms.push({roomCode,room:data.room});
   }
   const snapshot={accountEntries,rooms};
@@ -342,8 +359,10 @@ async function releaseCapture(store){
 }
 async function releaseRequest(store,request){
   try{
-    const state=await backupRequest(store,'/release/status');
-    requireCleanup(state.ok===true&&Object.hasOwn(state,'generation'));
+    const state=request.method==='POST'
+      ?await backupRequest(store,'/release/begin',{method:'POST'})
+      :await backupRequest(store,'/release/status');
+    requireCleanup(state.ok===true);
     let metadata=state.metadata;
     if(request.method==='POST'){
       const first=await releaseCapture(store);
@@ -357,7 +376,8 @@ async function releaseRequest(store,request){
     const summary=metadata?{createdAt:metadata.createdAt,accountCount:metadata.accountCount,
       gameCount:metadata.gameCount,sessionCount:metadata.sessionCount,rooms:metadata.rooms}:null;
     return json({ok:true,scope:'accounts-and-referenced-rooms',checkpoint:summary},request.method==='POST'?201:200);
-  }catch{
+  }catch(error){
+    if(error?.code==='CHECKPOINT_SIZE_LIMIT')return json({ok:false,error:{code:'CHECKPOINT_SIZE_LIMIT'}},413);
     return json({ok:false,error:{code:'CHECKPOINT_UNVERIFIED',message:'Release checkpoint could not be verified.'}},503);
   }
 }
