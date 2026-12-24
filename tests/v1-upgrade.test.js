@@ -67,9 +67,9 @@ function storage() {
     setAlarm: async()=>{}, deleteAlarm:async()=>{}};
 }
 
-test('legacy → release → rollback preserves sessions, balances, stats, friends, room and both backup slots', async()=>{
+test('legacy → release → rollback preserves sessions, balances, stats, friends, room and both backup slots', async t=>{
   const legacy = await import('../server/worker.mjs'), release = await import('../server/release-worker.mjs');
-  const accounts=storage(), rooms=storage(), copies=storage();
+  let accounts=storage(), rooms=storage(), copies=storage();
   const inspect=()=>structuredClone([accounts.rows,rooms.rows,copies.rows]);
   const open = version => ({
     accounts:new version.AccountStore({storage:accounts},{EMAIL_VERIFICATION_REQUIRED:'true'},{now:()=>new Date('2026-12-18T12:00:00Z').toISOString()}),
@@ -91,6 +91,7 @@ test('legacy → release → rollback preserves sessions, balances, stats, frien
   const host=await initial.room.create(code,a);
   await initial.room.join(null,null);
   const originalRoom=await rooms.get('room');
+  await accounts.put('roomRegistry:'+code,{roomCode:code});
   const snapshot={accountEntries:[...accounts.rows].map(([key,value])=>({key,value})),rooms:[{roomCode:code,room:originalRoom}]};
   for(const slot of ['primary','safety']) await initial.backup.write(slot,snapshot);
   const expected=inspect();
@@ -121,9 +122,33 @@ test('legacy → release → rollback preserves sessions, balances, stats, frien
   const afterWrite=inspect();
   assert.equal(accounts.rows.size,expected[0].size+2);
   for(const [key,value] of expected[0]) assert.deepEqual(accounts.rows.get(key),key==='account:'+b.id ? rewarded : value);
-  const rollback=open(legacy);
-  await verify(rollback,rewarded);
-  assert.deepEqual(await rollback.accounts.accountFromToken(second.token),rewarded);
-  assert.equal(await rollback.accounts.awardDaily(await rollback.accounts.accountById(b.id),request),false);
-  assert.deepEqual(inspect(),afterWrite);
+  // Test direct rollback first. Then repeat it with only the recovered rows.
+  for (const recovered of [false,true]) {
+    if (recovered) {
+      const f=await require('./archive-fixture.cjs').fixture(t,code);
+      f.accounts.rows=accounts.rows;
+      f.rooms.rows=rooms.rows;
+      f.backups.rows=copies.rows;
+      const receipt=await f.capture();
+      assert.deepEqual(inspect(),afterWrite);
+      accounts=storage();
+      rooms=storage();
+      copies=storage();
+      await f.verify(receipt,async db=>{
+        const rows=db.prepare('SELECT name,payload FROM recovery WHERE section=? AND room=?');
+        for (const [section,store] of Object.entries({accounts,rooms,backups:copies})) {
+          for (const row of rows.all(section,section==='rooms'?code:'')) {
+            await store.put(row.name, JSON.parse(row.payload));
+          }
+        }
+      });
+      assert.deepEqual(inspect(),afterWrite);
+      await verify(open(release),rewarded);
+    }
+    const rollback=open(legacy);
+    await verify(rollback,rewarded);
+    assert.deepEqual(await rollback.accounts.accountFromToken(second.token),rewarded);
+    assert.equal(await rollback.accounts.awardDaily(await rollback.accounts.accountById(b.id),request),false);
+    assert.deepEqual(inspect(),afterWrite);
+  }
 });

@@ -15,6 +15,14 @@ const sha=x=>createHash('sha256').update(x).digest('base64url');
 const pack=x=>Buffer.from(JSON.stringify(x));
 const header=pack({alg:'RSA-OAEP-256',enc:'A256GCM'}).toString('base64url');
 const publicBytes=pem=>createPublicKey(pem).export({format:'der',type:'spki'});
+function newRecipient(pem){
+  const text=String(pem).trim();
+  check((text.match(/-----BEGIN /g)||[]).length===1);
+  check(/^-----BEGIN (CERTIFICATE|PUBLIC KEY)-----/.test(text));
+  const spki=publicBytes(pem);
+  check(sha(spki)!=='DIcy_6hss6Usyb_D2WoIrDANMjsLYLSw_fTWmq2dUOs');
+  return spki;
+}
 const decode=s=>{
   const buf=Buffer.from(s,'base64url');
   check(buf.toString('base64url')===s);
@@ -33,7 +41,7 @@ function decrypt(line,key){
 }
 export async function collect({target,token,cert,path,transport=fetch}){
   check(Object.hasOwn(targets,target)&&token&&token===token.trim());
-  const kid=sha(publicBytes(cert)),digest=createHash('sha256');
+  const kid=sha(newRecipient(cert)),digest=createHash('sha256');
   const temp=path+'.partial-'+randomUUID();
   const fd=await open(temp,'wx',0o600);
   try{
@@ -121,7 +129,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
   // passphrase in argv, export files, environment variables or stdout.
   try{
     const [mode,a,b,c]=process.argv.slice(2);
-    if(mode==='recipient')console.log(publicBytes(await readFile(a)).toString('base64url'));
+    if(mode==='recipient')console.log(newRecipient(await readFile(a)).toString('base64url'));
     else if(mode==='collect'){
       console.log(JSON.stringify(await collect({target:a,cert:await readFile(b),path:c,token:readFileSync(3,'utf8').trim()})));
     }else if(mode==='verify'){

@@ -168,6 +168,19 @@ class BackupTests(unittest.TestCase):
                     b.export_archive(api,tar,STAMP)
 
 class DiagnosticTests(unittest.TestCase):
+    def test_retired_recipient_and_mixed_pem_fail_before_api(self):
+        with tempfile.TemporaryDirectory() as d:
+            cert = Path(d) / "public.pem"
+            pem = b.ssl.DER_cert_to_PEM_cert(b"synthetic")
+            cert.write_text(pem)
+            with patch.object(b, "RETIRED_CERT", b.hashlib.sha256(b"synthetic").hexdigest()):
+                with self.assertRaisesRegex(b.BackupError, "Retired"):
+                    b.run(None, Path(d)/"new.cms", cert, STAMP)
+            cert.write_text(pem + pem)
+            with self.assertRaisesRegex(b.BackupError, "single public"):
+                b.run(None, Path(d)/"new.cms", cert, STAMP)
+            self.assertFalse((Path(d)/"new.cms").exists())
+
     def test_rolling_window_and_burst_recovery(self):
         api = b.Api("synthetic")
         with patch.object(b.time, "monotonic", return_value=10), patch.object(b.time, "sleep") as sleep:

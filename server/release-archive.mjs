@@ -149,6 +149,8 @@ export async function releaseArchive(store,request){
     const args=JSON.parse(body);
     check(Object.keys(args).length===1&&typeof args.cursor==='string');
     const spki=dec(env.RECOVERY_PUBLIC_SPKI),kid=await hash(spki);
+    // Retired public key fingerprint. Never issue new frames for this recipient.
+    check(kid!=='DIcy_6hss6Usyb_D2WoIrDANMjsLYLSw_fTWmq2dUOs');
     const recipient=await crypto.subtle.importKey('spki',spki,{name:'RSA-OAEP',hash:'SHA-256'},false,['wrapKey']);
     check(recipient.algorithm.modulusLength>=3072);
     const key=await cursorKey(env,kid);

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Operator-only, read-only production DO export. No Worker deployment or DB writes."""
 import argparse
+import base64
 import datetime as dt
 import getpass
 import hashlib
@@ -205,10 +206,34 @@ def export_archive(api, tar, timestamp, *, require_invites=False):
     add_bytes(tar, "manifest.json", json.dumps(manifest, indent=2).encode())
     return manifest["counts"]
 
+# Public certificate fingerprint only. Existing archives remain readable.
+RETIRED_CERT = "f69e1e6f503f896c2e67386dec8fe9d94ff2efaefe70b1d7893647c131e51cef"
+
+def check_recipient(recipient, openssl="openssl"):
+    try:
+        pem = recipient.read_text(encoding="ascii").strip()
+        if pem.count("-----BEGIN") != 1 or pem.count("-----END") != 1:
+            raise ValueError
+        der = ssl.PEM_cert_to_DER_cert(pem)
+    except (OSError, ValueError):
+        raise BackupError("Expected a single public PEM certificate") from None
+    if hashlib.sha256(der).hexdigest() == RETIRED_CERT:
+        raise BackupError("Retired recovery certificate. Use a fresh local key pair.")
+
+    # Block reissued certificates with the same retired public key too.
+    result = subprocess.run([openssl, "x509", "-inform", "DER", "-pubkey", "-noout"],
+                            input=der, capture_output=True)
+    if result.returncode:
+        raise BackupError("Invalid public certificate")
+    spki = base64.b64decode(b"".join(result.stdout.splitlines()[1:-1]), validate=True)
+    if not spki or base64.urlsafe_b64encode(hashlib.sha256(spki).digest()).rstrip(b"=") == b"DIcy_6hss6Usyb_D2WoIrDANMjsLYLSw_fTWmq2dUOs":
+        raise BackupError("Retired or missing recovery key")
+
 def run(api, output, recipient, timestamp, openssl="openssl", *, require_invites=False):
     recipient = Path(recipient).expanduser().resolve(strict=True)
     if not recipient.is_file():
         raise BackupError("Use your own public encryption certificate")
+    check_recipient(recipient, openssl)
     output = Path(output).expanduser().resolve()
     repo = Path(__file__).resolve().parent.parent
     if output == repo or repo in output.parents:
@@ -253,6 +278,7 @@ def main():
     parser.add_argument("--openssl", default="openssl", help="OpenSSL 3 executable")
     parser.add_argument("--require-invites", action="store_true", help="Fail if the V1 invitation store is missing. Use after V1 provisioning.")
     args = parser.parse_args()
+    check_recipient(Path(args.recipient).expanduser(), args.openssl)
     token = getpass.getpass("Temporary GoStop backup API token (not echoed): ")
     if not token:
         raise BackupError("Empty token")
