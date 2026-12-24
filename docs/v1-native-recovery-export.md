@@ -1,9 +1,9 @@
 # Native production recovery point — operator runbook
-**Blocked on December 18, 2026.** Production inventory succeeded, but the
-first database export returned HTTP 403 with each of two independent
-read-only scopes. No verified archive exists from those attempts. The
-temporary credentials were revoked. Do not repeat the same credential flow
-until the authorization requirement is resolved.
+**December 24, 2026 — backup still outstanding.** On December 18 inventory
+succeeded but export returned HTTP 403 with both read-only scopes. Those
+credentials were revoked. The current [export API reference](https://developers.cloudflare.com/api/durable-objects/namespaces/methods/export/)
+lists Individual Workers Editor as an accepted permission. Neither prior
+read scope is listed. Inventory success alone cannot validate export access.
 This is separate from the software rollback branches and deployment IDs. It does
 not deploy a Worker, write a database, trigger system-reset, or access dev
 training feedback.
@@ -15,15 +15,18 @@ https://developers.cloudflare.com/api/durable-objects/namespaces/objects/methods
 
 ## Prerequisites
 - Run on a trusted device with encrypted storage, Python 3 and OpenSSL 3.
-- Resolve authorization first. The [REST reference](https://developers.cloudflare.com/api/durable-objects/namespaces/methods/export/)
-  lists Workers Metadata Read-Only and Workers Scripts Read. Both failed at
-  export after successful listing. The [SQLite export guide](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#export-a-sqlite-database)
-  requires at least Editor access to the implementing Worker. Ask Cloudflare
-  to distinguish the caller's role from the token scope. This is a possible
-  explanation, not a confirmed diagnosis. Do not grant edit rights, change
-  the subscription or deploy a Worker as part of this runbook.
-- Once a supported read-only path is confirmed, use a short-lived token scoped
-  to the GoStop account. Never send it in chat, commit it or use a global key.
+- Use a temporary credential restricted to the GoStop authority Worker
+  (`gostop-authority`) for this pre-V1 backup only. Select Individual Workers
+  Editor if available for this resource. Confirm the exact resource, expiry
+  and ability to list the required inventory before proceeding. Stop if this
+  requires broader access. Never use an account-wide editor or global key.
+  If the invitation store exists, include it under separate appropriate
+  authorization or stop. Never omit an existing store.
+- The token can edit code. Use it only for the reviewed exporter's GET
+  requests, even where its older prompt says "read-only API token". Enter it
+  only at the trusted local hidden prompt. Never put it in chat, Git, logs
+  or command arguments. Revoke immediately on success or failure and verify
+  revocation. No deployment, reset or data mutation is part of this backup.
 - Choose an independently controlled encrypted destination and keep the private
   key and its passphrase separately backed up. Never upload raw DB exports.
 - Run during a quiet period, then perform a separate cutover-time refresh.
@@ -77,7 +80,7 @@ python3 scripts/export-live-recovery.py \
   --output "$HOME/GoStopRecovery/pre-v1-$(date +%Y%m%d-%H%M%S).tar.cms"
 ```
 
-Enter the read-only Cloudflare token at the hidden prompt. The utility verifies
+Enter the temporary Worker-scoped Cloudflare token at the hidden prompt. The utility verifies
 the known production AccountStore namespace/object, enumerates all four live
 SQLite classes (AccountStore, BackupStore, GameRoom, Lobby), excludes development
 namespaces, requests a UTC timestamp five minutes in the past, verifies ZIP CRC,
@@ -109,7 +112,7 @@ is deleted on handled failure. If forcibly terminated, delete any .partial file.
 
 The Mac helper `bash scripts/run-live-recovery-mac.sh` creates or reuses the
 operator's passphrase-protected local encryption key, prompts for the scoped
-read-only API token, exports and encrypts, and runs `verify-live-recovery.py`.
+temporary API token, exports and encrypts, and runs `verify-live-recovery.py`.
 The verifier checks decryption authentication, ZIP integrity, every manifest
 hash, object inventory and SQLite integrity including exported WAL. It creates
 temporary SQLite files only on the operator's encrypted local volume; no
