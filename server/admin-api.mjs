@@ -322,6 +322,45 @@ async function backupRequest(store,path,{method='GET',body}={}){
 async function writeBackup(store,slot,captured,{resetMode=null,reason=null}={}){
   const result=await backupRequest(store,'/snapshot/write',{method:'POST',body:{slot,snapshot:captured.snapshot,metadata:{fingerprint:captured.fingerprint,resetMode,reason,accountCount:captured.accountCount,gameCount:captured.gameCount,sessionCount:captured.sessionCount}}});return result.metadata;
 }
+async function releaseCapture(store){
+  const rows=await readRows(store.storage);
+  const accountEntries=Array.from(rows,([key,value])=>({key,value:clone(value)}));
+  for(const {key,value} of accountEntries){
+    requireCleanup(!key.startsWith('deletionPending:'));
+    if(key.startsWith('roomRegistry:'))requireCleanup(value?.roomCode===key.slice('roomRegistry:'.length)&&/^[A-Z2-9]{14}$/.test(value.roomCode));
+    if(key.startsWith('account:'))requireCleanup(!value?.activeRanked?.roomCode);
+    if(key.startsWith('gameSession:'))requireCleanup(!value?.roomCode||!!value.endedAt);
+  }
+  const rooms=[];
+  for(const roomCode of roomCodesFromEntries(accountEntries)){
+    const data=await roomSystemRequest(store,roomCode,'/system-snapshot');
+    requireCleanup(data?.ok===true && (data.room===null||data.room?.roomCode===roomCode));
+    rooms.push({roomCode,room:data.room});
+  }
+  const snapshot={accountEntries,rooms};
+  return {snapshot,fingerprint:await fingerprintSnapshot(store,snapshot)};
+}
+async function releaseRequest(store,request){
+  try{
+    const state=await backupRequest(store,'/release/status');
+    requireCleanup(state.ok===true&&Object.hasOwn(state,'generation'));
+    let metadata=state.metadata;
+    if(request.method==='POST'){
+      const first=await releaseCapture(store);
+      const again=await releaseCapture(store);
+      requireCleanup(first.fingerprint===again.fingerprint);
+      const result=await backupRequest(store,'/release/save',{method:'POST',body:{generation:state.generation,...first}});
+      requireCleanup(result.ok===true&&result.metadata?.fingerprint===first.fingerprint);
+      metadata=result.metadata;
+    }
+    // No stored records, credentials or session identifiers leave the authority.
+    const summary=metadata?{createdAt:metadata.createdAt,accountCount:metadata.accountCount,
+      gameCount:metadata.gameCount,sessionCount:metadata.sessionCount,rooms:metadata.rooms}:null;
+    return json({ok:true,scope:'accounts-and-referenced-rooms',checkpoint:summary},request.method==='POST'?201:200);
+  }catch{
+    return json({ok:false,error:{code:'CHECKPOINT_UNVERIFIED',message:'Release checkpoint could not be verified.'}},503);
+  }
+}
 async function systemResetStatus(store){const status=await backupRequest(store,'/status');return {backupAvailable:!!status.primary,primary:status.primary||null,safety:status.safety||null};}
 async function performSystemReset(store,request,body){
   const reason=reasonOf(body);requireConfirmationPassword(store,body);const mode=clean(body.mode);
@@ -429,6 +468,7 @@ export async function handleAdminRequest(store,request){
     if(request.method==='GET'&&path==='/admin/geography')return json({ok:true,...await geography(store,url)});
     if(request.method==='GET'&&path==='/admin/abuse')return json({ok:true,...await abuseSignals(store,url)});
     if(request.method==='GET'&&path==='/admin/system')return json({ok:true,...await systemStatus(store)});
+    if(path==='/admin/release-checkpoint'&&['GET','POST'].includes(request.method))return await releaseRequest(store,request);
     if(request.method==='GET'&&path==='/admin/system-reset/status')return json({ok:true,...await systemResetStatus(store)});
     if(request.method==='POST'&&(match=path.match(/^\/admin\/players\/([^/]+)\/wallet$/)))return await walletAdjust(store,request,decodeURIComponent(match[1]),await request.json().catch(()=>({})));
     if(request.method==='POST'&&(match=path.match(/^\/admin\/players\/([^/]+)\/disconnect-reset$/)))return await resetDisconnect(store,request,decodeURIComponent(match[1]),await request.json().catch(()=>({})));

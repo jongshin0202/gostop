@@ -49,6 +49,58 @@ export class BackupStore{
     meta.slot='primary';await this.storage.put(`snapshotMeta:${safetyId}`,meta);await this.storage.put('pointer:primary',safetyId);await this.storage.delete('pointer:safety');return clone(meta);
   }
   async status(){return {primary:await this.metadata('primary'),safety:await this.metadata('safety')};}
+  // Private release checkpoint. Neither reset nor restore can select this slot.
+  async releaseCheckpoint(rows){
+    const id=rows.get('pointer:release');
+    if(!id)return null;
+    const metadata=rows.get('snapshotMeta:'+id);
+    requireCleanup(metadata?.id===id && metadata.slot==='release');
+    const accountEntries=[],rooms=[];
+    for(const [key,item] of rows){
+      if(key.startsWith('snapshot:'+id+':account:'))accountEntries.push(item);
+      if(key.startsWith('snapshot:'+id+':room:'))rooms.push(item);
+    }
+    requireCleanup(accountEntries.length===metadata.accountEntries && rooms.length===metadata.rooms);
+    const snapshot={accountEntries,rooms};
+    requireCleanup(await fingerprintSnapshot(this,snapshot)===metadata.fingerprint);
+    return {metadata,snapshot};
+  }
+  async saveRelease({generation,snapshot,fingerprint}){
+    requireCleanup(typeof this.storage.transaction==='function');
+    const before=await readRows(this.storage);
+    requireCleanup(generation===(before.get('releaseGeneration')??null));
+    const prior=await this.releaseCheckpoint(before);
+    const {accountEntries,rooms}=snapshot;
+    requireCleanup(Array.isArray(accountEntries)&&Array.isArray(rooms)&&
+      accountEntries.every(x=>typeof x.key==='string'&&!x.key.startsWith('deletionPending:')&&Object.hasOwn(x,'value'))&&
+      new Set(accountEntries.map(x=>x.key)).size===accountEntries.length&&
+      new Set(rooms.map(x=>x.roomCode)).size===rooms.length&&
+      fingerprint===await fingerprintSnapshot(this,snapshot));
+    const after=new Map(before);
+    if(prior){
+      const old=prior.metadata.id;
+      requireCleanup(!['primary','safety'].some(slot=>before.get('pointer:'+slot)===old));
+      for(const key of before.keys())if(key.startsWith('snapshot:'+old+':'))after.delete(key);
+      after.delete('snapshotMeta:'+old);
+    }
+    const id='release_'+randomId(this.crypto);
+    const count=prefix=>accountEntries.filter(x=>x.key.startsWith(prefix)).length;
+    const metadata={id,slot:'release',createdAt:this.now(),fingerprint,
+      accountEntries:accountEntries.length,rooms:rooms.length,accountCount:count('account:'),
+      gameCount:count('game:'),sessionCount:count('gameSession:')};
+    requireCleanup(!prior?.metadata.accountCount||metadata.accountCount>0);
+    for(const [kind,items] of [['account',accountEntries],['room',rooms]]){
+      items.forEach((item,i)=>after.set('snapshot:'+id+':'+kind+':'+String(i).padStart(8,'0'),item));
+    }
+    after.set('snapshotMeta:'+id,metadata);
+    after.set('pointer:release',id);
+    after.set('releaseGeneration',id);
+    await this.releaseCheckpoint(after);
+    await commitCleanup(this.storage,before,after);
+    const verified=await this.releaseCheckpoint(await readRows(this.storage));
+    requireCleanup(verified?.metadata.id===id);
+    return verified.metadata;
+  }
   async purgeAccount(accountId){
     const id=String(accountId||'').trim();if(!id)throw Object.assign(new Error('Account ID is required.'),{status:400,code:'ACCOUNT_REQUIRED'});
     const before=await readRows(this.storage),after=new Map(before),updated=[];
@@ -63,7 +115,7 @@ export class BackupStore{
         : kind==='room' && item?.roomCode && Object.hasOwn(item,'room'));
       groups.get(snapshotId)[kind].push([key,item]);
     }
-    for(const slot of ['primary','safety']){
+    for(const slot of ['primary','safety','release']){
       const pointer=before.get('pointer:'+slot);
       if(pointer)requireCleanup(before.get('snapshotMeta:'+pointer)?.slot===slot);
     }
@@ -96,12 +148,20 @@ export class BackupStore{
       }
       updated.push({snapshotId,removed,rewritten});
     }
+    // Invalidate any captures started before a deletion, even on an empty store.
+    after.set('releaseGeneration',randomId(this.crypto));
     await commitCleanup(this.storage,before,after);
     return {ok:true,purged:true,updated};
   }
   async fetch(request){
     const url=new URL(request.url),path=url.pathname;
     try{
+      if(request.method==='GET'&&path==='/release/status'){
+        const rows=await readRows(this.storage);
+        const saved=await this.releaseCheckpoint(rows);
+        return json({ok:true,generation:rows.get('releaseGeneration')??null,metadata:saved?.metadata??null});
+      }
+      if(request.method==='POST'&&path==='/release/save')return json({ok:true,metadata:await this.saveRelease(await request.json())},201);
       if(request.method==='GET'&&path==='/status')return json({ok:true,...await this.status()});
       if(request.method==='GET'&&(path==='/snapshot/primary'||path==='/snapshot/safety')){const slot=path.endsWith('safety')?'safety':'primary',snapshot=await this.read(slot);return snapshot?json({ok:true,snapshot}):json({ok:false,error:{code:'BACKUP_NOT_FOUND',message:'No backup is available.'}},404);}
       if(request.method==='POST'&&path==='/snapshot/write'){const body=await request.json().catch(()=>({})),metadata=await this.write(body.slot,body.snapshot,body.metadata);return json({ok:true,metadata},201);}
