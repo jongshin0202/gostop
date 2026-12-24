@@ -152,10 +152,44 @@ def runtime(config):
         ("vars", {}), ("services", []), ("durable_objects", {"bindings":[]}))}
 
 
+def verify_deployments(deployments):
+    # Only non-secret deployment metadata belongs in the private report.
+    require(isinstance(deployments, dict) and set(deployments) == {"dev", "live"},
+            "Missing hosted deployment evidence")
+    seen = set()
+    for env in ("dev", "live"):
+        services = deployments[env]
+        require(isinstance(services, dict) and set(services) == {"web", "admin", "authority", "invites"},
+                "Missing deployment in " + env)
+        for name, info in services.items():
+            require(isinstance(info, dict) and set(info) == {"revision", "id", "target"},
+                    "Unexpected deployment fields")
+            revision, ident = info["revision"], info["id"]
+            require(isinstance(revision, str) and len(revision) == 40 and
+                    all(ch in "0123456789abcdef" for ch in revision), "Invalid source revision")
+            require(isinstance(ident, str) and ident.strip() == ident and ident and ident not in seen,
+                    "Missing or shared deployment ID")
+            seen.add(ident)
+            target = {"web":"gostop", "admin":"gostop-admin", "authority":AUTH, "invites":INVITES}[name]
+            require(info["target"] == target + ("-dev" if env == "dev" else ""),
+                    "Unexpected deployment target for " + name)
+    for name in deployments["dev"]:
+        require(deployments["dev"][name]["revision"] == deployments["live"][name]["revision"],
+                "Hosted source revision differs for " + name)
+
+
 def verify_observed(report):
-    require(isinstance(report, dict) and set(report) == {"namespaces", "dev", "live"},
+    require(isinstance(report, dict) and set(report) == {"namespaces", "dev", "live", "deployments", "authority_secret_names"},
             "Supply sanitized dev and live Worker settings and namespace inventory")
     verify_namespaces(report["namespaces"])
+    verify_deployments(report["deployments"])
+    secrets = report["authority_secret_names"]
+    require(isinstance(secrets, dict) and set(secrets) == {"dev", "live"},
+            "Missing authority secret names")
+    for env in ("dev", "live"):
+        require(isinstance(secrets[env], list) and len(secrets[env]) == 2 and
+                set(secrets[env]) == {"RESEND_API_KEY", "ADMIN_TOKEN"},
+                "Missing or unexpected authority secret names in " + env)
     live = [tomllib.loads((ROOT / path).read_text()) for path in (AUTH_PATH, INVITE_PATH)]
     for target, pair in (("dev", build()), ("live", live)):
         expected = {key:runtime(config) for key, config in zip(("authority", "invites"), pair)}

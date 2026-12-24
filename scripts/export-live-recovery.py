@@ -40,6 +40,9 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 def http_failure(operation, exc):
     # Never print request paths, headers, free-form provider messages or object IDs.
     detail = f"Cloudflare HTTP {exc.code} during {operation}"
+    ray = (exc.headers or {}).get("CF-Ray", "")
+    if re.fullmatch(r"[a-fA-F0-9]{16,32}(?:-[A-Z]{3})?", ray):
+        detail += f" (Cloudflare Ray {ray})"
     try:
         body = json.loads(exc.read(16384))
         code = body["errors"][0]["code"]
@@ -55,6 +58,17 @@ class Api:
     def __init__(self, token):
         self.token = token
         self.opener = urllib.request.build_opener(NoRedirect())
+        self.starts = []
+
+    def pace_export(self):
+        # Cloudflare permits ten starts per rolling minute, including retries.
+        now = time.monotonic()
+        self.starts = [t for t in self.starts if now - t < 61]
+        if len(self.starts) >= 10:
+            time.sleep(61 - (now - self.starts[0]))
+            self.starts.pop(0)
+        self.starts.append(time.monotonic())
+
     def get(self, suffix="", **query):
         base = f"https://api.cloudflare.com/client/v4/accounts/{ACCOUNT}/workers/durable_objects/namespaces"
         url = base + suffix + "?" + urllib.parse.urlencode(query)
@@ -62,14 +76,22 @@ class Api:
                      "object listing" if suffix.endswith("/objects") else "namespace listing")
         for attempt in range(5):
             try:
+                if operation == "database export":
+                    self.pace_export()
                 request = urllib.request.Request(url, headers={"Authorization": "Bearer " + self.token}, method="GET")
                 with self.opener.open(request, timeout=180) as resp:
                     return resp.read()
             except urllib.error.HTTPError as exc:
                 if exc.code not in (409, 429, 503) or attempt == 4:
                     raise http_failure(operation, exc) from None
+                retry = (exc.headers or {}).get("Retry-After", "").strip()
                 exc.close()
-                time.sleep(2 ** attempt)
+                delay = 2 ** attempt
+                if exc.code == 429:
+                    delay = max(delay, int(retry) if re.fullmatch(r"[0-9]{1,6}", retry) else 61)
+                    if delay > 300:
+                        raise BackupError(f"Cloudflare HTTP 429 during {operation}, retry later") from None
+                time.sleep(delay)
             except urllib.error.URLError as exc:
                 kind = "TLS certificate verification failed" if isinstance(
                     exc.reason, ssl.SSLCertVerificationError) else "connection failed"

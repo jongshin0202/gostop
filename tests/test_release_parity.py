@@ -47,10 +47,25 @@ class ParityTests(unittest.TestCase):
         report = {"baseline":inventory(False), "live":inventory(False), "dev":inventory(True)}
         p.verify_namespaces(report)
         live = [tomllib.loads((p.ROOT / path).read_text()) for path in (p.AUTH_PATH, p.INVITE_PATH)]
-        evidence = {"namespaces":report}
+        evidence = {"namespaces":report, "deployments":{}, "authority_secret_names":{}}
+        for env in ("dev", "live"):
+            evidence["authority_secret_names"][env] = ["ADMIN_TOKEN", "RESEND_API_KEY"]
+            evidence["deployments"][env] = {
+                key:{"revision":"a"*40, "id":env+"-"+key, "target":name+("-dev" if env=="dev" else "")}
+                for key,name in {"web":"gostop","admin":"gostop-admin","authority":p.AUTH,"invites":p.INVITES}.items()}
         for target, pair in (("dev", p.build()), ("live", live)):
             evidence[target] = dict(zip(("authority","invites"), map(p.runtime, pair)))
         p.verify_observed(evidence)
+        for service in ("web", "admin", "authority", "invites"):
+            for field,value in (("revision","b"*40), ("target","wrong"), ("id","live-"+service)):
+                altered = copy.deepcopy(evidence)
+                altered["deployments"]["dev"][service][field] = value
+                with self.assertRaises(ValueError):
+                    p.verify_observed(altered)
+        missing = copy.deepcopy(evidence)
+        missing["authority_secret_names"]["dev"].remove("RESEND_API_KEY")
+        with self.assertRaises(ValueError):
+            p.verify_observed(missing)
         evidence["dev"]["authority"]["vars"]["EMAIL_VERIFICATION_REQUIRED"] = "false"
         with self.assertRaises(ValueError):
             p.verify_observed(evidence)

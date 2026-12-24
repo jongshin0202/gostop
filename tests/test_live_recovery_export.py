@@ -168,6 +168,27 @@ class BackupTests(unittest.TestCase):
                     b.export_archive(api,tar,STAMP)
 
 class DiagnosticTests(unittest.TestCase):
+    def test_rolling_window_and_burst_recovery(self):
+        api = b.Api("synthetic")
+        with patch.object(b.time, "monotonic", return_value=10), patch.object(b.time, "sleep") as sleep:
+            for _ in range(10):
+                api.pace_export()
+            sleep.assert_not_called()
+            api.pace_export()
+            sleep.assert_called_once_with(61)
+        api = b.Api("synthetic")
+        err = b.urllib.error.HTTPError("private", 429, "", {"Retry-After":"57"}, io.BytesIO())
+        with patch.object(api.opener, "open", side_effect=[err,io.BytesIO(b"ok")]), patch.object(b.time, "sleep") as sleep:
+            self.assertEqual(api.get("/synthetic/export"), b"ok")
+            sleep.assert_called_once_with(57)
+            self.assertEqual(len(api.starts), 2)
+
+    def test_ray_reference_is_strictly_filtered(self):
+        for ray in ["abc1234567890def-ORD", "malformed-private-value"]:
+            err = b.urllib.error.HTTPError("private", 403, "", {"CF-Ray":ray}, io.BytesIO())
+            result = str(b.http_failure("database export", err))
+            self.assertEqual(ray in result, ray.endswith("-ORD"))
+
     def test_denied_stages_are_distinct_and_redacted(self):
         for suffix, stage in [("", "namespace listing"), ("/secret/objects", "object listing"),
                               ("/secret/export", "database export")]:
@@ -196,4 +217,3 @@ class DiagnosticTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
