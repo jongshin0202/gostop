@@ -1,5 +1,7 @@
 import {Lobby as TestedLobby} from './lobby-development.mjs';
 
+export const inviteName='production-v1-invite-state';
+
 // Only the authenticated account administrator sends this private DO request.
 // Clean up before the account disappears so failed operations can be retried.
 export class Lobby extends TestedLobby {
@@ -30,7 +32,7 @@ export class Lobby extends TestedLobby {
         return Response.json({ok:false,error:{code:'INVALID_ACCOUNT'}},{status:400});
       try {
         const binding = this.env.PRODUCTION_INVITES;
-        const stub = binding.get(binding.idFromName('production-v1-invite-state'));
+        const stub = binding.get(binding.idFromName(inviteName));
         const reply = await stub.fetch(new Request('https://invite.internal/system-purge', {
           method:'POST', headers:{'x-gostop-system-admin':'1','x-actor-id':accountId}
         }));

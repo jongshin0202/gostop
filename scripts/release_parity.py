@@ -187,8 +187,8 @@ def verify_observed(report):
     require(isinstance(secrets, dict) and set(secrets) == {"dev", "live"},
             "Missing authority secret names")
     for env in ("dev", "live"):
-        require(isinstance(secrets[env], list) and len(secrets[env]) == 2 and
-                set(secrets[env]) == {"RESEND_API_KEY", "ADMIN_TOKEN"},
+        require(isinstance(secrets[env], list) and len(secrets[env]) == 3 and
+                set(secrets[env]) == {"RESEND_API_KEY", "ADMIN_TOKEN", "RECOVERY_PUBLIC_SPKI"},
                 "Missing or unexpected authority secret names in " + env)
     live = [tomllib.loads((ROOT / path).read_text()) for path in (AUTH_PATH, INVITE_PATH)]
     for target, pair in (("dev", build()), ("live", live)):

@@ -39,6 +39,21 @@ async function body(req){
  const text=await req.text();if(text.length>12000)return null;
  try{return JSON.parse(text);}catch{return null;}
 }
+// Reject unsupported structured-clone values rather than losing data to JSON.
+function requireJSON(value){
+  if(value===null||typeof value==='boolean'||typeof value==='string')return;
+  if(typeof value==='number'&&Number.isFinite(value)&&!Object.is(value,-0))return;
+  if(typeof value!=='object')throw Error('Unsupported archive value');
+  if(Array.isArray(value)){
+    if(Object.keys(value).length!==value.length)throw Error('Sparse archive array');
+    for(const child of value)requireJSON(child);
+  }else{
+    if(Object.getPrototypeOf(value)!==Object.prototype&&Object.getPrototypeOf(value)!==null)
+      throw Error('Unsupported archive object');
+    for(const child of Object.values(value))requireJSON(child);
+  }
+}
+
 export class OfflineInviteStore{
  constructor(ctx,env){this.ctx=ctx;this.env=env;}
  async get(k,def){return (await this.ctx.storage.get(k))??def;}
@@ -135,6 +150,21 @@ export class OfflineInviteStore{
  async fetch(req){
   const url=new URL(req.url),path=url.pathname,actor=req.headers.get('x-actor-id')||'';
   const actorName=req.headers.get('x-actor-name')||'Player';
+  // This path is private to the bound authority and absent from allowedPaths.
+  if(path==='/system-archive-page'){
+   if(req.method!=='POST'||req.headers.get('x-gostop-system-admin')!=='1')return error('FORBIDDEN',403);
+   const {after}=await req.json();
+   const page=await this.ctx.storage.list({limit:4,...(after?{startAfter:after}:{})});
+   const rows=[];let size=0;
+   for(const item of page){
+    requireJSON(item[1]);
+    const length=new TextEncoder().encode(JSON.stringify(item)).length;
+    if(length>2*1024*1024)return error('RECORD_TOO_LARGE',413);
+    if(rows.length&&size+length>384*1024)break;
+    rows.push(item);size+=length;
+   }
+   return json({rows,more:page.size===4||page.size>rows.length});
+  }
   if(path==='/public-key')return json({ok:true,publicKey:(await this.keys()).publicKey});
   if(!validId(actor))return error('AUTH_REQUIRED',401);
   if(path==='/system-purge'){

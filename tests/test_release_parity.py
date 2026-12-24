@@ -49,7 +49,7 @@ class ParityTests(unittest.TestCase):
         live = [tomllib.loads((p.ROOT / path).read_text()) for path in (p.AUTH_PATH, p.INVITE_PATH)]
         evidence = {"namespaces":report, "deployments":{}, "authority_secret_names":{}}
         for env in ("dev", "live"):
-            evidence["authority_secret_names"][env] = ["ADMIN_TOKEN", "RESEND_API_KEY"]
+            evidence["authority_secret_names"][env] = ["ADMIN_TOKEN", "RESEND_API_KEY", "RECOVERY_PUBLIC_SPKI"]
             evidence["deployments"][env] = {
                 key:{"revision":"a"*40, "id":env+"-"+key, "target":name+("-dev" if env=="dev" else "")}
                 for key,name in {"web":"gostop","admin":"gostop-admin","authority":p.AUTH,"invites":p.INVITES}.items()}
