@@ -167,6 +167,33 @@ class BackupTests(unittest.TestCase):
                 with self.assertRaises(b.BackupError):
                     b.export_archive(api,tar,STAMP)
 
+class DiagnosticTests(unittest.TestCase):
+    def test_denied_stages_are_distinct_and_redacted(self):
+        for suffix, stage in [("", "namespace listing"), ("/secret/objects", "object listing"),
+                              ("/secret/export", "database export")]:
+            api = b.Api("fake-token")
+            err = b.urllib.error.HTTPError("private-url", 403, "private", {},
+                io.BytesIO(b'{"errors":[{"code":10000,"message":"private"}]}'))
+            with patch.object(api.opener, "open", side_effect=err) as call:
+                with self.assertRaises(b.BackupError) as caught:
+                    api.get(suffix, durable_object_id="private")
+                self.assertEqual(str(caught.exception), f"Cloudflare HTTP 403 during {stage} (provider code 10000)")
+                self.assertEqual(call.call_count, 1)
+
+    def test_untrusted_error_body_is_not_echoed(self):
+        for body in (b"private", b'{"errors":[{"code":"private"}]}', b'{}'):
+            err = b.urllib.error.HTTPError("private", 403, "private", {}, io.BytesIO(body))
+            self.assertEqual(str(b.http_failure("database export", err)),
+                             "Cloudflare HTTP 403 during database export")
+
+    def test_certificate_failure_is_distinct(self):
+        api = b.Api("fake-token")
+        err = b.urllib.error.URLError(b.ssl.SSLCertVerificationError("private"))
+        with patch.object(api.opener, "open", side_effect=err):
+            with self.assertRaisesRegex(b.BackupError, "^Cloudflare TLS certificate verification failed during namespace listing$"):
+                api.get()
+
+
 if __name__ == "__main__":
     unittest.main()
 

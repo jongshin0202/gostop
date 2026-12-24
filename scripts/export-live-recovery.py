@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import re
+import ssl
 import subprocess
 import tarfile
 import time
@@ -36,6 +37,20 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
 
+def http_failure(operation, exc):
+    # Never print request paths, headers, free-form provider messages or object IDs.
+    detail = f"Cloudflare HTTP {exc.code} during {operation}"
+    try:
+        body = json.loads(exc.read(16384))
+        code = body["errors"][0]["code"]
+        if type(code) is int and 0 <= code <= 99999999:
+            detail += f" (provider code {code})"
+    except (OSError, ValueError, TypeError, IndexError, KeyError, RecursionError):
+        pass
+    finally:
+        exc.close()
+    return BackupError(detail)
+
 class Api:
     def __init__(self, token):
         self.token = token
@@ -43,6 +58,8 @@ class Api:
     def get(self, suffix="", **query):
         base = f"https://api.cloudflare.com/client/v4/accounts/{ACCOUNT}/workers/durable_objects/namespaces"
         url = base + suffix + "?" + urllib.parse.urlencode(query)
+        operation = ("database export" if suffix.endswith("/export") else
+                     "object listing" if suffix.endswith("/objects") else "namespace listing")
         for attempt in range(5):
             try:
                 request = urllib.request.Request(url, headers={"Authorization": "Bearer " + self.token}, method="GET")
@@ -50,10 +67,13 @@ class Api:
                     return resp.read()
             except urllib.error.HTTPError as exc:
                 if exc.code not in (409, 429, 503) or attempt == 4:
-                    raise BackupError(f"Cloudflare HTTP {exc.code}") from None
+                    raise http_failure(operation, exc) from None
+                exc.close()
                 time.sleep(2 ** attempt)
-            except urllib.error.URLError:
-                raise BackupError("Cloudflare connection failed") from None
+            except urllib.error.URLError as exc:
+                kind = "TLS certificate verification failed" if isinstance(
+                    exc.reason, ssl.SSLCertVerificationError) else "connection failed"
+                raise BackupError(f"Cloudflare {kind} during {operation}") from None
     def page(self, suffix="", **query):
         data = json.loads(self.get(suffix, **query))
         if data.get("success") is not True or not isinstance(data.get("result"), list):
@@ -211,7 +231,7 @@ def main():
     parser.add_argument("--openssl", default="openssl", help="OpenSSL 3 executable")
     parser.add_argument("--require-invites", action="store_true", help="Fail if the V1 invitation store is missing. Use after V1 provisioning.")
     args = parser.parse_args()
-    token = getpass.getpass("Cloudflare read-only API token (not echoed): ")
+    token = getpass.getpass("Temporary GoStop backup API token (not echoed): ")
     if not token:
         raise BackupError("Empty token")
     timestamp = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=5)).isoformat(timespec="seconds").replace("+00:00", "Z")

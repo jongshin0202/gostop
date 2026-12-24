@@ -4,6 +4,13 @@ succeeded but export returned HTTP 403 with both read-only scopes. Those
 credentials were revoked. The current [export API reference](https://developers.cloudflare.com/api/durable-objects/namespaces/methods/export/)
 lists Individual Workers Editor as an accepted permission. Neither prior
 read scope is listed. Inventory success alone cannot validate export access.
+
+On December 24 a Mac TLS check passed after selecting Homebrew's CA bundle.
+The subsequent Individual Workers Editor attempt returned HTTP 403. The old
+helper did not record which operation failed. The token was revoked. No verified
+backup exists from that attempt. Do not repeat the same manual credential loop.
+The revised helper identifies the request stage and numeric provider code if
+available. Keep access restricted and never disable certificate verification.
 This is separate from the software rollback branches and deployment IDs. It does
 not deploy a Worker, write a database, trigger system-reset, or access dev
 training feedback.

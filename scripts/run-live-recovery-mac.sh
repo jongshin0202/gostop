@@ -15,6 +15,11 @@ fi
 if ! command -v brew >/dev/null || ! command -v python3 >/dev/null; then
   echo "Install Homebrew and Python 3 first; no data exported."; exit 2
 fi
+# Use the verified Homebrew trust bundle even in a fresh Terminal session.
+CA_BUNDLE="$(brew --prefix)/etc/ca-certificates/cert.pem"
+if [[ -z "${SSL_CERT_FILE:-}" && -s "$CA_BUNDLE" ]]; then
+  export SSL_CERT_FILE="$CA_BUNDLE"
+fi
 OPENSSL="$(brew --prefix openssl@3)/bin/openssl"
 if [[ ! -x "$OPENSSL" ]]; then
   echo 'Install OpenSSL 3 with: brew install openssl@3'; exit 2
