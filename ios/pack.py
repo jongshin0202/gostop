@@ -26,6 +26,7 @@ extra='<style data-gostop-fullscreen-style>'+(src/'mobile-fullscreen.css').read_
 html.gostop-boot-pending,html.gostop-boot-pending body{background:#122a20!important}
 #soloStartOverlay .main-menu-floor-cards{background:center center/contain no-repeat url("data:image/webp;base64,'''+fan+'''")!important}
 #soloStartOverlay .main-menu-floor-card{display:none!important}
+#devInviteAllowAlerts,#devInviteTestAlert,#devInvitePreferenceStatus{display:none!important}
 input,textarea,select{font-size: max(16px,1em)!important}
 </style>'''
 html=html.replace('</head>',extra+'\n</head>',1)

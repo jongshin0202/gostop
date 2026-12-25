@@ -111,6 +111,7 @@ final class GameController: UIViewController, WKNavigationDelegate, WKUIDelegate
         #if DEBUG && targetEnvironment(simulator)
         if ProcessInfo.processInfo.arguments.contains("-GoStopSmoke") {
             guard let file = Bundle.main.url(forResource:"Smoke",withExtension:"js"), let js = try? String(contentsOf:file,encoding:.utf8) else {return}
+            try? "ready".write(to:FileManager.default.temporaryDirectory.appendingPathComponent("menu.txt"),atomically:true,encoding:.utf8)
             webView.callAsyncJavaScript(js,arguments:[:],in:nil,in:.page) { result in
                 let output: String
                 switch result {case .success(let value): output = String(describing:value); case .failure(let error):output = "FAIL " + error.localizedDescription}
