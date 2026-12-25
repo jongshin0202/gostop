@@ -1,0 +1,33 @@
+name: GoStop Android Bundle
+on:
+  push:
+    branches: [android/v1-1-bundle-20261225]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and validate V1.1 bundle and derive test APK
+        run: bash android/bundle.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GoStopLive-Bundle
+          path: android/out/GoStopLive-1.1.aab
+          if-no-files-found: error
+          retention-days: 3
+      - name: Exercise Android launch and local play
+        run: sed 's/android-35;/android-36;/' android/smoke.sh | bash -s
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          path: |
+            /tmp/phone.png
+            /tmp/menu.png
+          name: Emulator-screen
+          retention-days: 1
