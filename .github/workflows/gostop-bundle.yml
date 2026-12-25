@@ -22,7 +22,11 @@ jobs:
           if-no-files-found: error
           retention-days: 3
       - name: Exercise Android launch and local play
-        run: sed 's/android-35;/android-36;/' android/smoke.sh | bash -s
+        run: |
+          sed 's/android-35;/android-36;/' android/smoke.sh > "$RUNNER_TEMP/go-smoke.sh"
+          bash "$RUNNER_TEMP/go-smoke.sh"
+          test -s /tmp/menu.png
+          test -s /tmp/phone.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
