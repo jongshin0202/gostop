@@ -13,3 +13,5 @@ Provision the invite service before switching the authority. Keep the production
 Keep the players-v1 identity fixed for all future upgrades. A full export and verified recovery are required before the next update. See RELEASE-UPGRADES.md for remaining provider and recovery work.
 
 For a temporary Workers build, check that the GitHub installation explicitly lists the GoStop repository. A public repository can appear in the repository picker even when push events are unavailable. Restore the original installation selection after the release.
+
+Workers Builds can override a second Wrangler configuration with the connected Worker name. Deploy the invitation service in its own environment with an explicit name. Stage the authority separately with versions upload. Verify both destinations before shifting traffic.
