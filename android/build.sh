@@ -7,6 +7,7 @@ platform="$sdk/platforms/android-35/android.jar"
 test -s "$platform"
 mkdir -p out/classes out/assets/game
 python3 fetch.py
+python3 prepare_menu.py
 "$bt/aapt2" compile --dir res -o out/resources.zip
 "$bt/aapt2" link -o out/base.apk --manifest AndroidManifest.xml -I "$platform" -A out/assets out/resources.zip
 javac --release 11 -classpath "$platform" -d out/classes GameActivity.java
@@ -17,7 +18,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export SIGN_PASS=$(openssl rand -hex 30)
 keytool -genkeypair -keystore "$tmp/test.p12" -alias apk -storepass:env SIGN_PASS -keyalg RSA -keysize 3072 -validity 7300 -dname "CN=GoStop Live Android Test"
-apk=out/GoStopLive-1.0.apk
+apk=out/GoStopLive-1.1.apk
 "$bt/apksigner" sign --ks "$tmp/test.p12" --ks-pass env:SIGN_PASS --out "$apk" out/aligned.apk
 "$bt/apksigner" verify --verbose --print-certs "$apk"
 "$bt/zipalign" -c -v 4 "$apk" | tail -1

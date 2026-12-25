@@ -13,19 +13,21 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - name: Build signed APK from pinned V1
+        run: bash android/build.sh
+      - uses: actions/upload-artifact@v4
         with:
           name: GoStopLive-Android
-          path: android/out
-          github-token: ${{ github.token }}
-          run-id: 51856940513
-      - name: Confirm exact signed binary
-        run: echo '39fa025d21d3864ad9f600fa3021b9990fef3b454e4e3652a3283d079222fcd0  android/out/GoStopLive-1.0.apk' | sha256sum -c -
+          path: android/out/GoStopLive-1.1.apk
+          if-no-files-found: error
+          retention-days: 3
       - name: Exercise Android launch and local play
         run: bash android/smoke.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          path: /tmp/phone.png
+          path: |
+            /tmp/phone.png
+            /tmp/menu.png
           name: Emulator-screen
           retention-days: 1

@@ -1,1 +1,1 @@
-<resources><style name="Game" parent="android:style/Theme.Material.NoActionBar"><item name="android:windowBackground">#0D382D</item><item name="android:colorAccent">#FFCC77</item><item name="android:windowNoTitle">true</item></style></resources>
+<resources><color name="felt">#0B221B</color><style name="Game" parent="android:style/Theme.Material.NoActionBar"><item name="android:windowBackground">#0D382D</item><item name="android:colorAccent">#FFCC77</item><item name="android:windowNoTitle">true</item></style></resources>

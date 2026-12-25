@@ -27,7 +27,7 @@ adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
-adb install android/out/GoStopLive-1.0.apk
+adb install android/out/GoStopLive-1.1.apk
 adb shell svc wifi disable
 adb shell svc data disable
 adb shell am start -W -n com.gostoplive.game/.GameActivity

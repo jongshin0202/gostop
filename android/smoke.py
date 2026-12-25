@@ -15,9 +15,12 @@ for label in ['friendly gaming','training mode','opening strategy']:
             x,y,r,b=map(int,re.findall(r'\d+',tip.get('bounds')))
             adb('input','tap',str((x+r)//2),str((y+b)//2))
             continue
-        if label=='friendly gaming' and 'friendly gaming' not in dump.lower() and 'com.gostoplive.game' in dump:
-            adb('input','tap',str(width//2),str(height//2))
-            continue
+        assert 'tap to start' not in dump.lower() and 'tap again for full screen' not in dump.lower()
+        if label=='friendly gaming' and 'friendly gaming' in dump.lower():
+            assert 'competitive gaming' in dump.lower()
+            with open('/tmp/menu.png','wb') as out:
+                sp.run(['adb','exec-out','screencap','-p'],stdout=out,check=True)
+            print('Cold launch to menu without a game tap')
         for n in root.iter('node'):
             if (label in (n.get('text','')+' '+n.get('content-desc','')).lower() or (label=='training mode' and n.get('text','').lower()=='practice')):
                 print("Offline UI verified:",label)
