@@ -5,11 +5,13 @@ image="system-images;android-35;google_apis;x86_64"
 sudo setfacl -m u:"$(id -un)":rw /dev/kvm
 export ANDROID_AVD_HOME="$HOME/.android/avd"
 mkdir -p "$ANDROID_AVD_HOME"
+sudo apt-get update -qq
+sudo apt-get install -y -qq libpulse0 libxkbcommon-x11-0 libxcb-cursor0 libgl1 libnss3 libxcomposite1 libxi6 libxcursor1 libxtst6 libxrandr2 libasound2t64
 df -h /; ls -l /dev/kvm
 sdkmanager "emulator" "platform-tools" "$image" >/dev/null
 "$ANDROID_HOME/emulator/emulator" -version
 "$ANDROID_HOME/emulator/emulator" -accel-check
-echo no | avdmanager create avd -n test -k "$image" --force
+echo no | avdmanager create avd -d pixel_6 -n test -k "$image" --force
 "$ANDROID_HOME/emulator/emulator" -avd test -memory 2048 -cores 2 -no-metrics -camera-back none -camera-front none -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect &
 runner=$!
 trap 'adb emu kill || true' EXIT
@@ -29,7 +31,8 @@ adb shell svc wifi disable
 adb shell svc data disable
 adb shell am start -W -n com.gostoplive.game/.GameActivity
 sleep 7
-python3 android/smoke.py
+adb shell dumpsys window |grep -E "mCurrentFocus|mFocusedApp" || true
+python3 android/smoke.py || { adb logcat -d -s AndroidRuntime:E chromium:E | tail -20; exit 1; }
 adb shell input keyevent KEYCODE_HOME
 adb shell am start -W -n com.gostoplive.game/.GameActivity
 adb shell settings put system accelerometer_rotation 0

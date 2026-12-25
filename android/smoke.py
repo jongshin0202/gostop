@@ -1,11 +1,18 @@
 import subprocess as sp, time, re, xml.etree.ElementTree as ET
 def adb(*a):
     return sp.check_output(['adb','shell',*a],text=True)
+width,height=map(int,re.findall(r'([0-9]+)x([0-9]+)',adb('wm','size'))[-1])
 for label in ['friendly gaming','training mode','opening strategy']:
-    for retry in range(6):
+    for retry in range(9):
         time.sleep(2)
         adb('uiautomator','dump','/sdcard/ui.xml')
-        root=ET.fromstring(adb('cat','/sdcard/ui.xml'))
+        dump=adb('cat','/sdcard/ui.xml')
+        if '<hierarchy' not in dump: continue
+        root=ET.fromstring(dump)
+        print('Visible labels:',[n.get('text') for n in root.iter('node') if n.get('text')][:10])
+        if label=='friendly gaming' and 'friendly gaming' not in dump.lower() and 'com.gostoplive.game' in dump:
+            adb('input','tap',str(width//2),str(height//2))
+            continue
         for n in root.iter('node'):
             if label in (n.get('text','')+' '+n.get('content-desc','')).lower():
                 print("Offline UI verified:",label)
