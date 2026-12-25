@@ -129,6 +129,20 @@ def namespaces(api, *, require_invites=False):
         raise BackupError("Live production namespace identity mismatch")
     return found
 
+# SHA-256 of the ASCII object ID observed for players-v1:global, 2026-12-25.
+# Preserve the original check for historical four-class archives.
+V1_ACCOUNT_DIGEST = "7c5e476c1d965efd05c8f884d15a53dcc0bb7e66cc22aa2a4f99fccb80a1a950"
+
+
+def check_account_inventory(ids, mapping):
+    if ACCOUNT_OBJECT not in ids:
+        raise BackupError("Live account object absent")
+    if INVITE_CLASS in mapping and not any(
+        hashlib.sha256(oid.encode("ascii")).hexdigest() == V1_ACCOUNT_DIGEST for oid in ids
+    ):
+        raise BackupError("V1 account object absent")
+
+
 def inventory(api, mapping):
     result = {}
     for cls, ns in sorted(mapping.items()):
@@ -158,8 +172,7 @@ def inventory(api, mapping):
                 raise BackupError("Invalid pagination cursor")
             seen_cursors.add(cursor)
         result[cls] = sorted(ids)
-    if ACCOUNT_OBJECT not in result["AccountStore"]:
-        raise BackupError("Live account object absent")
+    check_account_inventory(result["AccountStore"], mapping)
     return result
 
 def verify_zip(data):

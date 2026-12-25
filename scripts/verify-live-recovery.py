@@ -75,7 +75,10 @@ def verify_tar(stream, root, *, require_invites=False):
     objects = manifest.get("objects")
     if not isinstance(objects, list) or len(objects) != len(found) or any(not isinstance(obj, dict) or found.get(obj.get("path")) != obj for obj in objects) or len({obj["path"] for obj in objects}) != len(found):
         raise BackupError("Manifest object checksum or inventory mismatch")
-    if manifest.get("counts") != counts or f"AccountStore/{exporter.ACCOUNT_OBJECT}.zip" not in found:
+    exporter.check_account_inventory(
+        {path.split("/")[1][:-4] for path in found if path.startswith("AccountStore/")}, ns
+    )
+    if manifest.get("counts") != counts:
         raise BackupError("Missing expected live account data")
     return {"counts": counts, "requested_timestamp": manifest.get("requested_timestamp")}
 

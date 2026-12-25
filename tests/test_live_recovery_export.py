@@ -1,3 +1,4 @@
+import hashlib
 import importlib.util
 import io
 import json
@@ -61,17 +62,30 @@ class BackupTests(unittest.TestCase):
                 if suffix == "/"+"9"*32+"/objects":
                     return [{"id":"8"*64,"hasStoredData":True}], {}
                 rows, info = super().page(suffix, **query)
+                if suffix.startswith("/"+b.ACCOUNT_NAMESPACE):
+                    rows.append({"id":"d"*64,"hasStoredData":True})
                 if not suffix:
                     for worker, char in [(b.INVITE_WORKER, "9"), (b.INVITE_WORKER+"-dev", "8")]:
                         rows.append({"script":worker, "class":b.INVITE_CLASS, "id":char*32, "use_sqlite":True})
                 return rows, info
+        digest = hashlib.sha256(b"d"*64).hexdigest()
         buf = io.BytesIO()
-        with tarfile.open(fileobj=buf,mode="w") as tar:
+        with patch.object(b, "V1_ACCOUNT_DIGEST", digest), tarfile.open(fileobj=buf,mode="w") as tar:
             counts = b.export_archive(WithInvites(),tar,STAMP)
+        self.assertEqual(counts["AccountStore"], 2)
+        with tempfile.TemporaryDirectory() as d, self.assertRaisesRegex(v.BackupError, "V1 account object absent"):
+            buf.seek(0)
+            v.verify_tar(buf, d, require_invites=True)
         self.assertEqual(counts[b.INVITE_CLASS], 1)
-        with tempfile.TemporaryDirectory() as d:
+        with tempfile.TemporaryDirectory() as d, patch.object(v.exporter, "V1_ACCOUNT_DIGEST", digest):
             buf.seek(0)
             self.assertEqual(v.verify_tar(buf, d, require_invites=True)["counts"], counts)
+
+    def test_v1_inventory_rejects_only_prelaunch_accounts(self):
+        api = FakeApi()
+        api.mapping[b.INVITE_CLASS] = "9"*32
+        with self.assertRaisesRegex(b.BackupError, "V1 account object absent"):
+            b.inventory(api, api.mapping)
 
     def test_post_launch_guard_rejects_pre_launch_scope(self):
         with self.assertRaises(b.BackupError):
