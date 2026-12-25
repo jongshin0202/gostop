@@ -23,7 +23,7 @@ jobs:
           python3 ios/pack.py android/out/assets/game
       - name: Compile Release for iPhone
         run: bash ios/check.sh release
-      - name: Build for iOS 26 Simulator
+      - name: Build for iPhone 16 Pro Simulator
         run: bash ios/check.sh simulator
       - name: Check menu and training on simulator
         run: bash ios/check.sh test
