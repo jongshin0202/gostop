@@ -1,0 +1,24 @@
+name: Android V1 APK
+on:
+  push:
+    branches: [android/v1-apk-20261225]
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and verify signed Android package
+        run: bash android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GoStopLive-Android
+          path: android/out/GoStopLive-1.0.apk
+          retention-days: 3
+          if-no-files-found: error
+      - name: Exercise Android launch and local play
+        run: bash android/smoke.sh
