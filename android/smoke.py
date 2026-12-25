@@ -10,11 +10,16 @@ for label in ['friendly gaming','training mode','opening strategy']:
         if '<hierarchy' not in dump: continue
         root=ET.fromstring(dump)
         print('Visible labels:',[n.get('text') for n in root.iter('node') if n.get('text')][:10])
+        tip=next((n for n in root.iter('node') if n.get('text','').lower()=='got it'),None)
+        if tip is not None:
+            x,y,r,b=map(int,re.findall(r'\d+',tip.get('bounds')))
+            adb('input','tap',str((x+r)//2),str((y+b)//2))
+            continue
         if label=='friendly gaming' and 'friendly gaming' not in dump.lower() and 'com.gostoplive.game' in dump:
             adb('input','tap',str(width//2),str(height//2))
             continue
         for n in root.iter('node'):
-            if label in (n.get('text','')+' '+n.get('content-desc','')).lower():
+            if (label in (n.get('text','')+' '+n.get('content-desc','')).lower() or (label=='training mode' and n.get('text','').lower()=='practice')):
                 print("Offline UI verified:",label)
                 x,y,r,b=map(int,re.findall(r'\d+',n.get('bounds')))
                 if label!='opening strategy': adb('input','tap',str((x+r)//2),str((y+b)//2))

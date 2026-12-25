@@ -23,6 +23,7 @@ for i in {1..100}; do
   sleep 2
 done
 adb shell input keyevent 82
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
@@ -32,7 +33,8 @@ adb shell svc data disable
 adb shell am start -W -n com.gostoplive.game/.GameActivity
 sleep 7
 adb shell dumpsys window |grep -E "mCurrentFocus|mFocusedApp" || true
-python3 android/smoke.py || { adb logcat -d -s AndroidRuntime:E chromium:E | tail -20; exit 1; }
+python3 android/smoke.py || { adb exec-out screencap -p > /tmp/phone.png; adb logcat -d -s AndroidRuntime:E chromium:E | tail -20; exit 1; }
+adb exec-out screencap -p > /tmp/phone.png
 adb shell input keyevent KEYCODE_HOME
 adb shell am start -W -n com.gostoplive.game/.GameActivity
 adb shell settings put system accelerometer_rotation 0

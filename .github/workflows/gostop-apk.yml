@@ -23,3 +23,9 @@ jobs:
         run: echo '39fa025d21d3864ad9f600fa3021b9990fef3b454e4e3652a3283d079222fcd0  android/out/GoStopLive-1.0.apk' | sha256sum -c -
       - name: Exercise Android launch and local play
         run: bash android/smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          path: /tmp/phone.png
+          name: Emulator-screen
+          retention-days: 1
