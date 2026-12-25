@@ -101,7 +101,7 @@ test('candidate exports the tested room, account and lobby adapters; frozen back
  assert.deepEqual(Object.keys(bound).sort(),['AccountStore','BackupStore','GameRoom','Lobby','default'].sort());
  const [old,config]=await Promise.all([readFile(new URL('../wrangler.toml',import.meta.url),'utf8'),readFile(new URL('../wrangler.v1-candidate.toml',import.meta.url),'utf8')]);
  assert.match(old,/main = "server\/worker\.mjs"/);
- assert.match(config,/main = "server\/release-worker\.mjs"/);
+ assert.match(config,/main = "server\/launch-worker\.mjs"/);
  assert.match(config,/EMAIL_VERIFICATION_REQUIRED = "true"/);
  for(const name of ['GAME_ROOMS','ACCOUNT_STORE','LOBBY','BACKUP_STORE'])assert.match(config,new RegExp('name = "'+name+'"'));
 });

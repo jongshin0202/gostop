@@ -43,8 +43,8 @@ def validate(authority, invites, dev=False):
             "Legacy verification policy changed")
     if dev:
         config.update(EMAIL_FROM="GoStop Live Dev <noreply@gostoplive.com>", EMAIL_VERIFY_BASE_URL=web.split(",")[0])
-    config.update(ALLOWED_ORIGINS=web, ADMIN_ORIGINS=admin, ABANDONMENT_TIMEOUT_SECONDS="180")
-    legacy.update(name=AUTH+suffix, main="server/release-worker.mjs", dev={"port":8788 if dev else 8787})
+    config.update(PLAYER_STORE_GENERATION="players-v1", ALLOWED_ORIGINS=web, ADMIN_ORIGINS=admin, ABANDONMENT_TIMEOUT_SECONDS="180")
+    legacy.update(name=AUTH+suffix, main="server/launch-worker.mjs", dev={"port":8788 if dev else 8787})
     legacy["durable_objects"]["bindings"].append({
         "name":"PRODUCTION_INVITES","class_name":"OfflineInviteStore","script_name":INVITES+suffix})
     require(authority == legacy, "Authority differs from reviewed configuration or storage contract")

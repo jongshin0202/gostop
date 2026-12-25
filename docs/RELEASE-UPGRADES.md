@@ -4,7 +4,7 @@
 
 The offline release rehearsal uses the V1 authority and invitation implementations with development identities. It preserves the existing training site, its separate feedback store and the frozen public training model. The interactive trainer still uses a different entry point and relaxed email verification. A passing source check does **not** establish deployed parity.
 
-The current production database export is still blocked. A provider-authorized encrypted export, isolated restore, protected device testing, invitation delivery and publication approvals remain open. Do not infer that an environment contains only test users. Preserve existing web, admin and Worker rollback versions.
+The pre-launch export was waived for an empty first launch on December 24. The export requirement applies before every subsequent upgrade. Device testing, invitation delivery and verification of active settings remain open. Preserve existing web, admin and Worker rollback versions.
 
 ## Repeat for every release
 
@@ -41,3 +41,27 @@ The command performs no deployment. It fails without evidence. Supply a JSON obj
 - **live** and **dev** each contain **authority** and **invites**. Include the effective non-secret **name**, **compatibility_date**, **compatibility_flags**, **vars**, **services** and **durable_objects** fields for each Worker. Use the Wrangler TOML structure with binding names, class names and target script names, in configuration order. Use empty arrays for absent flags and services and an empty object for absent variables. Collect the effective values from provider settings. Do not populate the evidence from the expected templates.
 
 The report checker validates supplied data. It cannot authenticate its provenance or independently verify the provider deployment IDs, credentials, frontend routes or data contents. Record those checks separately. Missing evidence or an HTTP 403 leaves the release unverified. No code here grants production deployment authority.
+
+## December 24 first launch and later upgrades
+
+Use the launch-worker entry point with PLAYER_STORE_GENERATION set to
+players-v1 in both qualified environments. These values stay fixed across
+future releases. Keep all four existing namespace bindings separate by
+environment. All new global and room lookups use the players-v1: prefix.
+Existing records remain under the old object names. The invitation Worker
+requires its own new production namespace. Never copy development records.
+The old native exporter includes prior objects and pins the old account ID.
+Before the next upgrade, record the new account ID independently and update
+the native recovery inventory checks. The scoped application archive
+exercises the new records only. Test a full export, isolated restore and
+verified player reads before upgrading.
+
+For first cutover, verify the new object IDs and empty state in isolation,
+drain all old sessions and alarms, confirm the old accounts cannot authenticate
+and validate registration, verification, room creation and push delivery.
+Halt on preexisting V1 player data. Never clear or reseed on redeploy.
+Old account credentials, scores and purchases do not carry over. Keep access
+closed until those checks pass. Before admitting players, reverting the old
+entry point returns to the prelaunch records. After admitting players, roll
+back only to a build that retains the same players-v1 routing. Reverting to
+the original unscoped entry point would hide all new players.

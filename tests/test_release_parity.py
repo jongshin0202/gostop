@@ -16,6 +16,8 @@ class ParityTests(unittest.TestCase):
         auth = tomllib.loads((p.ROOT / p.AUTH_PATH).read_text())
         push = tomllib.loads((p.ROOT / p.INVITE_PATH).read_text())
         changes = [
+            ("authority", ("vars", "PLAYER_STORE_GENERATION"), "players-v2"),
+            ("authority", ("main",), "server/release-worker.mjs"),
             ("authority", ("vars", "ABANDONMENT_TIMEOUT_SECONDS"), "181"),
             ("authority", ("vars", "EMAIL_VERIFICATION_REQUIRED"), "false"),
             ("authority", ("vars", "ALLOWED_ORIGINS"), p.DEV_WEB),
