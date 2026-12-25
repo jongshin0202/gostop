@@ -55,6 +55,8 @@ jobs:
           node dev-site/build-dev-lobby-guard.mjs
           node --check dev-site/worker-dist/server/lobby-development.mjs
           node --test tests/dev-online-authority-timeout.test.mjs
+      - name: Read-only recovery export tests (synthetic data only)
+        run: python3 -W error::ResourceWarning -m unittest discover -s tests -p 'test_live_recovery_export.py' -v
       - name: Regression tests
         run: node --test tests/*.test.js
       - name: Isolated Training learner syntax and cadence tests
@@ -103,7 +105,7 @@ jobs:
       - name: Verify development offline notification requests and delivery errors
         run: |
           npm install --prefix offline-invites
-          node --test tests/offline-invites.test.mjs
+          node --test tests/offline-invites.test.mjs tests/v1-offline-invites.test.mjs tests/v1-authority.test.mjs
       # Ubuntu 24.04 hosted runners sometimes route apt through an unavailable
       # Azure mirror, preventing Playwright's --with-deps step from ever running.
       # Replace only that mirror with the standard Ubuntu archive; preserve all
@@ -124,5 +126,8 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Build isolated development cross-device regression site
         run: node dev-site/build.mjs
+      - name: V1 production packaging and route-isolated browser smoke (synthetic weights)
+        run: node tests/v1-release-build-check.mjs dev-site/dist
       - name: Browser end-to-end smoke tests
         run: npx playwright test
+

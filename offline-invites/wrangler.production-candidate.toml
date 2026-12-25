@@ -1,0 +1,19 @@
+# Candidate configuration only. Do not deploy until explicitly approved.
+name = "gostop-offline-invites"
+main = "production-worker.mjs"
+compatibility_date = "2026-09-01"
+compatibility_flags = ["fetch_redirect_error"]
+workers_dev = true
+
+[[services]]
+binding = "PRODUCTION_AUTH"
+service = "gostop-authority"
+
+[[durable_objects.bindings]]
+name = "INVITES"
+class_name = "OfflineInviteStore"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["OfflineInviteStore"]
+
