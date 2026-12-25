@@ -1,0 +1,28 @@
+// !$*UTF8*$!
+{ archiveVersion = 1; classes = {}; objectVersion = 56; objects = {
+AAAAAAAAAAAAAAAAAAAAAAA1 = {isa = PBXProject; attributes = {LastUpgradeCheck = 2600;}; buildConfigurationList = AAAAAAAAAAAAAAAAAAAAAAA2; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; knownRegions = (en, Base); mainGroup = AAAAAAAAAAAAAAAAAAAAAAA3; productRefGroup = AAAAAAAAAAAAAAAAAAAAAAA4; projectDirPath = ""; projectRoot = ""; targets = (AAAAAAAAAAAAAAAAAAAAAAA5,); };
+AAAAAAAAAAAAAAAAAAAAAAA3 = {isa = PBXGroup; children = (AAAAAAAAAAAAAAAAAAAAAAA6, AAAAAAAAAAAAAAAAAAAAAAA4,); sourceTree = "<group>"; };
+AAAAAAAAAAAAAAAAAAAAAAA4 = {isa = PBXGroup; name = Products; children = (AAAAAAAAAAAAAAAAAAAAAAA7,); sourceTree = "<group>"; };
+AAAAAAAAAAAAAAAAAAAAAAA5 = {isa = PBXNativeTarget; buildConfigurationList = AAAAAAAAAAAAAAAAAAAAAAA8; buildPhases = (AAAAAAAAAAAAAAAAAAAAAAA9,AAAAAAAAAAAAAAAAAAAAAAAA,AAAAAAAAAAAAAAAAAAAAAAAB,); buildRules = (); dependencies = (); name = GoStopLive; productName = GoStopLive; productReference = AAAAAAAAAAAAAAAAAAAAAAA7; productType = "com.apple.product-type.application"; };
+AAAAAAAAAAAAAAAAAAAAAAA7 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GoStopLive.app; sourceTree = BUILT_PRODUCTS; };
+AAAAAAAAAAAAAAAAAAAAAAA6 = {isa = PBXGroup; path = GoStop; children = (AAAAAAAAAAAAAAAAAAAAAA14,AAAAAAAAAAAAAAAAAAAAAA15,AAAAAAAAAAAAAAAAAAAAAA16,AAAAAAAAAAAAAAAAAAAAAA17,AAAAAAAAAAAAAAAAAAAAAA18,); sourceTree = "<group>"; };
+AAAAAAAAAAAAAAAAAAAAAA14 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Game.swift; sourceTree = "<group>"; };
+AAAAAAAAAAAAAAAAAAAAAA1E = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA14; };
+AAAAAAAAAAAAAAAAAAAAAA15 = {isa = PBXFileReference; lastKnownFileType = text.html; path = Game.html; sourceTree = "<group>"; };
+AAAAAAAAAAAAAAAAAAAAAA1F = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA15; };
+AAAAAAAAAAAAAAAAAAAAAA16 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+AAAAAAAAAAAAAAAAAAAAAA20 = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA16; };
+AAAAAAAAAAAAAAAAAAAAAA17 = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+AAAAAAAAAAAAAAAAAAAAAA21 = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA17; };
+AAAAAAAAAAAAAAAAAAAAAA18 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+AAAAAAAAAAAAAAAAAAAAAAA9 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (AAAAAAAAAAAAAAAAAAAAAA1E,); runOnlyForDeploymentPostprocessing = 0; };
+AAAAAAAAAAAAAAAAAAAAAAAA = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+AAAAAAAAAAAAAAAAAAAAAAAB = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (AAAAAAAAAAAAAAAAAAAAAA1F,AAAAAAAAAAAAAAAAAAAAAA20,AAAAAAAAAAAAAAAAAAAAAA21,); runOnlyForDeploymentPostprocessing = 0; };
+AAAAAAAAAAAAAAAAAAAAAAA2 = {isa = XCConfigurationList; buildConfigurations = (AAAAAAAAAAAAAAAAAAAAAA28,AAAAAAAAAAAAAAAAAAAAAA29,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+AAAAAAAAAAAAAAAAAAAAAA28 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 16.0; CLANG_ENABLE_MODULES = YES; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; DEBUG_INFORMATION_FORMAT = "dwarf"; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;}; };
+AAAAAAAAAAAAAAAAAAAAAA29 = {isa = XCBuildConfiguration; name = Release; buildSettings = {SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 16.0; CLANG_ENABLE_MODULES = YES; SWIFT_OPTIMIZATION_LEVEL = "-O"; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; VALIDATE_PRODUCT = YES;}; };
+AAAAAAAAAAAAAAAAAAAAAAA8 = {isa = XCConfigurationList; buildConfigurations = (AAAAAAAAAAAAAAAAAAAAAA2A,AAAAAAAAAAAAAAAAAAAAAA2B,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+AAAAAAAAAAAAAAAAAAAAAA2A = {isa = XCBuildConfiguration; name = Debug; buildSettings = {ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; INFOPLIST_FILE = GoStop/Info.plist; PRODUCT_NAME = GoStopLive; PRODUCT_BUNDLE_IDENTIFIER = com.gostoplive.game; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = 1; SUPPORTS_MACCATALYST = NO; SWIFT_VERSION = 5.0; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";}; };
+AAAAAAAAAAAAAAAAAAAAAA2B = {isa = XCBuildConfiguration; name = Release; buildSettings = {ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; INFOPLIST_FILE = GoStop/Info.plist; PRODUCT_NAME = GoStopLive; PRODUCT_BUNDLE_IDENTIFIER = com.gostoplive.game; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = 1; SUPPORTS_MACCATALYST = NO; SWIFT_VERSION = 5.0; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";}; };
+}; rootObject = AAAAAAAAAAAAAAAAAAAAAAA1; }
+

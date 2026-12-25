@@ -1,0 +1,6 @@
+GoStop/Game.html
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.ipa
+*.xcarchive

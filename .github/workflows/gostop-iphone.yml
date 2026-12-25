@@ -1,0 +1,31 @@
+name: GoStop iPhone
+on:
+  push:
+    branches: [ios/iphone-v1-20261225]
+permissions:
+  contents: read
+jobs:
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Select Xcode 26
+        run: |
+          xcode=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          test -d "$xcode"
+          echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
+      - name: Package pinned GoStop game
+        run: |
+          (cd android && python3 fetch.py)
+          python3 ios/pack.py android/out/assets/game
+      - name: Build iPhone release and test simulator
+        run: bash ios/check.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iPhone-checks
+          path: ios/*.png
+          retention-days: 2
