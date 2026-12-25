@@ -11,3 +11,5 @@ The approved first launch starts with empty player records. Retain the previous 
 Provision the invite service before switching the authority. Keep the production origin secret and email and administration credentials in Cloudflare. Verify each hosted result separately. Disable the temporary build connection and revoke its credential after this release attempt.
 
 Keep the players-v1 identity fixed for all future upgrades. A full export and verified recovery are required before the next update. See RELEASE-UPGRADES.md for remaining provider and recovery work.
+
+For a temporary Workers build, check that the GitHub installation explicitly lists the GoStop repository. A public repository can appear in the repository picker even when push events are unavailable. Restore the original installation selection after the release.
