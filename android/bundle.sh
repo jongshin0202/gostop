@@ -27,6 +27,11 @@ bundle validate --bundle="$aab"
 bundle dump manifest --bundle="$aab" | grep -E 'manifest |uses-sdk |uses-permission '
 sha256sum "$aab"
 bundle build-apks --bundle="$aab" --output=out/qa.apks --mode=universal
-unzip -p out/qa.apks universal.apk >out/GoStopLive-1.1.apk
+unzip -p out/qa.apks universal.apk >out/universal-unsigned.apk
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+export QA_PASS=$(openssl rand -hex 30)
+keytool -genkeypair -keystore "$tmp/qa.p12" -alias smoke -storepass:env QA_PASS -keyalg RSA -keysize 3072 -validity 60 -dname "CN=GoStop Emulator Only"
+"$bt/apksigner" sign --ks "$tmp/qa.p12" --ks-pass env:QA_PASS --out out/GoStopLive-1.1.apk out/universal-unsigned.apk
 "$bt/apksigner" verify --verbose out/GoStopLive-1.1.apk
 "$bt/aapt2" dump badging out/GoStopLive-1.1.apk | grep -E 'package:|targetSdkVersion|launchable-activity:'
