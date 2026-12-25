@@ -3,16 +3,27 @@ set -euo pipefail
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 image="system-images;android-35;google_apis;x86_64"
 sudo setfacl -m u:"$(id -un)":rw /dev/kvm
-sdkmanager "$image" >/dev/null
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$ANDROID_AVD_HOME"
+df -h /; ls -l /dev/kvm
+sdkmanager "emulator" "platform-tools" "$image" >/dev/null
+"$ANDROID_HOME/emulator/emulator" -version
+"$ANDROID_HOME/emulator/emulator" -accel-check
 echo no | avdmanager create avd -n test -k "$image" --force
-emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > /tmp/android-log 2>&1 &
+"$ANDROID_HOME/emulator/emulator" -avd test -memory 2048 -cores 2 -no-metrics -camera-back none -camera-front none -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect &
+runner=$!
 trap 'adb emu kill || true' EXIT
-timeout 150 adb wait-for-device
+sleep 6
+kill -0 "$runner"
+timeout 120 adb wait-for-device
 for i in {1..100}; do
   if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
   sleep 2
 done
 adb shell input keyevent 82
+adb shell settings put global window_animation_scale 0
+adb shell settings put global transition_animation_scale 0
+adb shell settings put global animator_duration_scale 0
 adb install android/out/GoStopLive-1.0.apk
 adb shell svc wifi disable
 adb shell svc data disable
