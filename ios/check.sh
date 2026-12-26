@@ -26,19 +26,20 @@ xcrun simctl install "$id" "$app"
 sleep 6
 xcrun simctl io "$id" screenshot home.png
 startgame(){
- out=$(xcrun simctl launch --terminate-running-process --stderr="$RUNNER_TEMP/console.txt" "$id" com.gostoplive.game -GoStopSmoke YES)
+ out=$(xcrun simctl launch --terminate-running-process --stderr="/tmp/gostop.log" "$id" com.gostoplive.game -GoStopSmoke YES)
  pid=${out##* }
 }
-startgame
 diagnose() {
-tail -c 2200 "$RUNNER_TEMP/console.txt" || true
+sleep 5
+tail -c 3200 /tmp/gostop.log || true
 if [ ! -s "$dir/tmp/smoke.txt" ]; then
   find "$HOME/Library/Logs/DiagnosticReports" -name 'GoStopLive*.ips' -exec head -c 4500 {} \; || true
-  xcrun simctl spawn "$id" log show --last 3m --style compact --predicate 'process == "GoStopLive" AND (messageType == error OR messageType == fault)' | tail -20 || true
+  xcrun simctl spawn "$id" log show --last 3m --style compact --predicate 'process == "GoStopLive" OR eventMessage CONTAINS "com.gostoplive.game"' | tail -80 || true
 fi
 }
 trap diagnose EXIT
 dir=$(xcrun simctl get_app_container "$id" com.gostoplive.game data)
+startgame
 for i in {1..40}; do if ! kill -0 "$pid" 2>/dev/null; then sleep 3;startgame; sleep 5;break;fi; if [ -s "$dir/tmp/menu.txt" ]; then break; fi; sleep 1; done
 sleep 1
 xcrun simctl io "$id" screenshot menu.png
