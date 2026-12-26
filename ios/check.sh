@@ -12,7 +12,7 @@ xcrun simctl list devices available | head -45 || true
 id=$(xcrun simctl list devices available -j | python3 -c 'import sys,json; ds=[d for k,v in json.load(sys.stdin)["devices"].items() if "iOS-18" in k for d in v if d["name"].startswith("iPhone")]; print(next((d for d in ds if d["name"]=="iPhone 16 Pro"),ds[0])["udid"])')
 xcrun simctl boot "$id" || true
 echo "id=$id" >> "$GITHUB_ENV"
-xcodebuild "${args[@]}" -configuration Debug CODE_SIGNING_ALLOWED=YES ENABLE_DEBUG_DYLIB=NO -destination "platform=iOS Simulator,id=$id" -quiet build
+xcodebuild "${args[@]}" -configuration Debug IPHONEOS_DEPLOYMENT_TARGET=18.4 CODE_SIGNING_ALLOWED=YES ENABLE_DEBUG_DYLIB=NO -destination "platform=iOS Simulator,id=$id" -quiet build
 exit 0
 fi
 app="$RUNNER_TEMP/out/Build/Products/Debug-iphonesimulator/GoStopLive.app"
