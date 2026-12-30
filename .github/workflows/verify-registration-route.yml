@@ -1,0 +1,31 @@
+name: Check GoStop signup routing
+on:
+  push:
+    branches: [qa/gostop-signup-live-20261229]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  signup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify empty signup reaches account validation
+        run: |
+          python3 - <<'PY'
+          from urllib import request,error
+          import json
+          failed=[]
+          for host in ["gostoplive.com","www.gostoplive.com"]:
+              base="https://"+host
+              req=request.Request(base+"/api/auth/register",data=b'{}',headers={"Content-Type":"application/json","Origin":base,"Referer":base+"/"})
+              class NoRedirect(request.HTTPRedirectHandler):
+                  def redirect_request(self,*args): return None
+              try:
+                  response=request.build_opener(NoRedirect).open(req,timeout=20)
+              except error.HTTPError as e:response=e
+              try: code=json.load(response).get("error",{}).get("code")
+              except ValueError:code="not-json"
+              print(host,response.status,code)
+              if (response.status,code)!=(400,"INCOMPLETE_REGISTRATION"):failed.append(host)
+          assert not failed,failed
+          PY
