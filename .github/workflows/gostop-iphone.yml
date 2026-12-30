@@ -1,7 +1,7 @@
 name: GoStop iPhone
 on:
   push:
-    branches: [ios/iphone-v1-20261225]
+    branches: [mobile/single-guide-20261229]
 permissions:
   contents: read
 jobs:
@@ -21,6 +21,7 @@ jobs:
         run: |
           (cd android && python3 fetch.py)
           python3 ios/pack.py android/out/assets/game
+          shasum -a 256 ios/GoStop/Game.html
       - name: Compile Release for iPhone
         run: bash ios/check.sh release
       - name: Build for iPhone 16 Pro Simulator

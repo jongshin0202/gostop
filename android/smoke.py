@@ -18,6 +18,8 @@ for label in ['friendly gaming','training mode','opening strategy']:
         assert 'tap to start' not in dump.lower() and 'tap again for full screen' not in dump.lower()
         if label=='friendly gaming' and 'friendly gaming' in dump.lower():
             assert 'competitive gaming' in dump.lower()
+            assert 'learning center' not in dump.lower() and 'how to play' in dump.lower()
+            print('Single How to Play entry')
             with open('/tmp/menu.png','wb') as out:
                 sp.run(['adb','exec-out','screencap','-p'],stdout=out,check=True)
             print('Cold launch to menu without a game tap')

@@ -1,4 +1,4 @@
-package com.gostoplive.game;
+package com.shinbros.gostoplive;
 import android.app.*;
 import android.content.*;
 import android.net.Uri;

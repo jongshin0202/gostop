@@ -82,7 +82,7 @@ final class GameController: UIViewController, WKNavigationDelegate, WKUIDelegate
         present(sheet,animated:true)
     }
     private func about() {
-        let box = UIAlertController(title:"GoStop Live! 1.1",message:"Two-player Korean Go-Stop\n\nSolo and Training use the bundled game. Online games and rankings use GoStop Live servers.\n\nHwatu artwork by Spenĉjo, Wikimedia Commons, CC BY-SA 4.0. The card fan is a scaled arrangement.",preferredStyle:.alert)
+        let box = UIAlertController(title:"GoStop Live! 1.2",message:"Two-player Korean Go-Stop\n\nSolo and Training use the bundled game. Online games and rankings use GoStop Live servers.\n\nHwatu artwork by Spenĉjo, Wikimedia Commons, CC BY-SA 4.0. The card fan is a scaled arrangement.",preferredStyle:.alert)
         box.addAction(UIAlertAction(title:"Share GoStop Live!",style:.default){ [weak self] _ in if let self { self.share(self.home) } })
         for (title,link) in [("Card artwork","https://commons.wikimedia.org/wiki/File:Hwatu_January_Hikari.svg"),("Artwork license","https://creativecommons.org/licenses/by-sa/4.0/")] {
             box.addAction(UIAlertAction(title:title,style:.default){ [weak self] _ in self?.present(SFSafariViewController(url:URL(string:link)!),animated:true) })

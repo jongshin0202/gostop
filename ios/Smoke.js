@@ -8,6 +8,11 @@ try{
  const origin=location.origin;
  const ping=fetch('https://gostop-authority.jwshin1.workers.dev/api/leaderboards',{credentials:'omit'}).then(async r=>r.ok&&(await r.json()).ok?'OK':String(r.status)).catch(()=>'unavailable');
  await wait(8000);
+ if(el('#learnCenterBtn')||!visible('#howToBtn')||el('#howToBtn').parentElement.querySelectorAll('button').length!==3) throw Error('guide menu');
+ el('#howToBtn').click();
+ await check(()=>visible('#learnCenterModal')&&el('#learnCenterFrame').contentDocument?.querySelector('#heroTitle'),'illustrated guide');
+ el('#learnCenterClose').click();
+ await check(()=>!visible('#learnCenterModal')&&visible('#howToBtn'),'guide close');
  el('#friendlyGamingBtn').click();
  await check(()=>visible('#trainingModeBtn'),'training button');
  el('#trainingModeBtn').click();
