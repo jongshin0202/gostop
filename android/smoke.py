@@ -2,9 +2,9 @@ import subprocess as sp, time, re, xml.etree.ElementTree as ET
 def adb(*a):
     return sp.check_output(['adb','shell',*a],text=True)
 width,height=map(int,re.findall(r'([0-9]+)x([0-9]+)',adb('wm','size'))[-1])
-for label in ['friendly gaming','training mode','opening strategy']:
-    for retry in range(9):
-        time.sleep(2)
+for label in ['how to play','back to game','friendly gaming','training mode','opening strategy']:
+    for retry in range(14):
+        time.sleep(1)
         adb('uiautomator','dump','/sdcard/ui.xml')
         dump=adb('cat','/sdcard/ui.xml')
         if '<hierarchy' not in dump: continue
@@ -16,7 +16,15 @@ for label in ['friendly gaming','training mode','opening strategy']:
             adb('input','tap',str((x+r)//2),str((y+b)//2))
             continue
         assert 'tap to start' not in dump.lower() and 'tap again for full screen' not in dump.lower()
-        if label=='friendly gaming' and 'friendly gaming' in dump.lower():
+        if 'attract mode' in dump.lower():
+            adb('input','tap',str(width//2),str(height//2))
+            continue
+        if label=='training mode' and 'training mode' not in dump.lower() and 'practice' not in dump.lower() and 'friendly gaming' in dump.lower():
+            friendly=next(n for n in root.iter('node') if 'friendly gaming' in (n.get('text','')+' '+n.get('content-desc','')).lower())
+            x,y,r,b=map(int,re.findall(r'\d+',friendly.get('bounds')))
+            adb('input','tap',str((x+r)//2),str((y+b)//2))
+            continue
+        if label=='how to play' and 'friendly gaming' in dump.lower():
             assert 'competitive gaming' in dump.lower()
             assert 'learning center' not in dump.lower() and 'how to play' in dump.lower()
             print('Single How to Play entry')
@@ -24,9 +32,10 @@ for label in ['friendly gaming','training mode','opening strategy']:
                 sp.run(['adb','exec-out','screencap','-p'],stdout=out,check=True)
             print('Cold launch to menu without a game tap')
         for n in root.iter('node'):
-            if (label in (n.get('text','')+' '+n.get('content-desc','')).lower() or (label=='training mode' and n.get('text','').lower()=='practice')):
+            if (label in (n.get('text','')+' '+n.get('content-desc','')).lower() or (label=='back to game' and 'close guide' in n.get('content-desc','').lower()) or (label=='training mode' and n.get('text','').lower()=='practice')):
                 print("Offline UI verified:",label)
                 x,y,r,b=map(int,re.findall(r'\d+',n.get('bounds')))
+                print('Target:',n.get('bounds'))
                 if label!='opening strategy': adb('input','tap',str((x+r)//2),str((y+b)//2))
                 break
         else: continue

@@ -1,7 +1,7 @@
 name: GoStop Android Bundle
 on:
   push:
-    branches: [mobile/single-guide-20261229]
+    branches: [qa/gostop-android12-guide]
 permissions:
   contents: read
   actions: read
