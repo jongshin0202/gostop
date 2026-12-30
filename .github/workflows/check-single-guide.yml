@@ -1,7 +1,7 @@
 name: GoStop menu regression
 on:
   push:
-    branches: [fix/gostop-single-guide-20261229-preview2]
+    branches: [fix/gostop-single-guide-20261229-live]
 permissions:
   contents: read
 jobs:
@@ -17,7 +17,7 @@ jobs:
           cp learn-center-launcher.js scripts/check-guide.cjs /tmp/guide/
           cd /tmp/guide
           npm install --no-audit --no-fund --ignore-scripts playwright@1.56.1
-          CHROME=$(which google-chrome) PREVIEW=yes node check-guide.cjs
+          CHROME=$(which google-chrome) PREVIEW=no node check-guide.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
