@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
 bt=$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d |sort -V |tail -1)
-platform="$sdk/platforms/android-35/android.jar"
+platform="$sdk/platforms/android-36/android.jar"
 test -s "$platform"
 mkdir -p out/classes out/assets/game
 python3 fetch.py
@@ -11,7 +11,7 @@ python3 prepare_menu.py
 "$bt/aapt2" compile --dir res -o out/resources.zip
 "$bt/aapt2" link -o out/base.apk --manifest AndroidManifest.xml -I "$platform" -A out/assets out/resources.zip
 javac --release 11 -classpath "$platform" -d out/classes GameActivity.java
-"$bt/d8" --lib "$platform" --min-api 26 --output out out/classes/com/gostoplive/game/*.class
+"$bt/d8" --lib "$platform" --min-api 26 --output out out/classes/com/shinbros/gostoplive/*.class
 (cd out; zip -q base.apk classes.dex)
 "$bt/zipalign" -f -p 4 out/base.apk out/aligned.apk
 tmp=$(mktemp -d)
