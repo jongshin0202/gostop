@@ -1,0 +1,36 @@
+name: Check GoStop signup routing
+on:
+  push:
+    branches: [qa/gostop-signup-browser-20261229]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  signup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify empty signup reaches account validation
+        run: |
+          npm install --no-audit --no-fund --ignore-scripts playwright@1.56.1
+          export CHROME=$(which google-chrome)
+          node <<'JS'
+          const pw=require('playwright');
+          (async()=>{
+           const browser=await pw.chromium.launch({executablePath:process.env.CHROME,headless:true});
+           try{
+           for (const domain of ['gostoplive.com','www.gostoplive.com']){
+            const page=await browser.newPage();
+            await page.goto('https://'+domain+'/',{waitUntil:'domcontentloaded'});
+            if(new URL(page.url()).origin!=='https://gostoplive.com') throw Error('unexpected domain');
+            const test=await page.evaluate(async()=>{
+              const resp=await fetch('/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+              const value=await resp.json().catch(()=>({}));
+              return [resp.status,value.error?.code];
+            });
+            console.log('INFO',domain,test);
+            if(test[0]!==400||test[1]!=='INCOMPLETE_REGISTRATION') throw Error('registration did not reach validation');
+            await page.close();
+           }
+           }finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
