@@ -1,7 +1,7 @@
 name: GoStop Android Bundle
 on:
   push:
-    branches: [qa/gostop-android12-guide]
+    branches: [qa/mobile12-press-guide]
 permissions:
   contents: read
   actions: read
@@ -34,6 +34,7 @@ jobs:
         with:
           path: |
             /tmp/phone.png
+            /tmp/guide.png
             /tmp/menu.png
           name: Emulator-screen
           retention-days: 1
