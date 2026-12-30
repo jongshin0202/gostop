@@ -7,8 +7,12 @@ def press(x,y):
 for label in ['how to play','back to game','friendly gaming','training mode','opening strategy']:
     for retry in range(14):
         time.sleep(1)
-        adb('uiautomator','dump','/sdcard/ui.xml')
-        dump=adb('cat','/sdcard/ui.xml')
+        try:
+            dest=f'/sdcard/ui{retry}.xml'
+            adb('rm','-f',dest)
+            adb('uiautomator','dump',dest)
+            dump=adb('cat',dest)
+        except sp.CalledProcessError: continue
         if '<hierarchy' not in dump: continue
         root=ET.fromstring(dump)
         print('Visible labels:',[n.get('text') for n in root.iter('node') if n.get('text')][:10])

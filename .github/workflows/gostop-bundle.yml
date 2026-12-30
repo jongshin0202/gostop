@@ -1,7 +1,7 @@
 name: GoStop Android Bundle
 on:
   push:
-    branches: [qa/mobile12-press-guide]
+    branches: [qa/gostop12-wait-ui]
 permissions:
   contents: read
   actions: read
